@@ -595,6 +595,88 @@ function escapeHtml(s) {
     .replaceAll("'", "&#039;");
 }
 
+window.simulateDrop = async (count = 20) => {
+  const schools = [
+    "Catholic High School",
+    "Pensacola High School",
+    "Washington High School",
+    "Gulf Breeze High School",
+    "Tate High School"
+  ];
+  const users = [];
+  const now = new Date();
+  
+  for (let i = 0; i < count; i++) {
+    const id = `sim_${Math.random().toString(36).slice(2, 11)}`;
+    const birthYear = 2026 - (14 + Math.floor(Math.random() * 6));
+    const birthMonth = Math.floor(Math.random() * 12);
+    const dob = new Date(birthYear, birthMonth, 1).toISOString().split("T")[0];
+    
+    const answers = {};
+    QUESTIONNAIRE.forEach(q => {
+      answers[q.key] = Math.floor(Math.random() * 5) + 1;
+    });
+
+    users.push({
+      id,
+      username: `user_${id}`,
+      dob,
+      school: schools[Math.floor(Math.random() * schools.length)],
+      profile: { displayName: `Sim User ${i + 1}`, photoDataUrl: "" },
+      questionnaire: { answers, completedAt: now.toISOString() }
+    });
+  }
+  
+  console.log(`Generated ${users.length} simulation users.`, users);
+  
+  const bySchool = {};
+  users.forEach(u => {
+    if (!bySchool[u.school]) bySchool[u.school] = [];
+    bySchool[u.school].push(u);
+  });
+
+  const matches = [];
+  Object.entries(bySchool).forEach(([school, schoolUsers]) => {
+    if (schoolUsers.length < 2) return;
+    
+    const pairs = [];
+    for (let i = 0; i < schoolUsers.length; i++) {
+      for (let j = i + 1; j < schoolUsers.length; j++) {
+        const a = schoolUsers[i];
+        const b = schoolUsers[j];
+        
+        const aTime = new Date(a.dob).getTime();
+        const bTime = new Date(b.dob).getTime();
+        const diffMs = Math.abs(aTime - bTime);
+        const eighteenMonthsMs = 1.5 * 365.25 * 24 * 60 * 60 * 1000;
+        
+        if (diffMs <= eighteenMonthsMs) {
+          let sum = 0, max = 0;
+          Object.keys(a.questionnaire.answers).forEach(k => {
+            sum += Math.abs(a.questionnaire.answers[k] - b.questionnaire.answers[k]);
+            max += 4;
+          });
+          const score = Math.round((1 - sum / max) * 100);
+          pairs.push({ a, b, score });
+        }
+      }
+    }
+
+    pairs.sort((x, y) => y.score - x.score);
+    const assigned = new Set();
+    pairs.forEach(p => {
+      if (assigned.has(p.a.id) || assigned.has(p.b.id)) return;
+      assigned.add(p.a.id);
+      assigned.add(p.b.id);
+      matches.push({ school, userA: p.a.username, userB: p.b.username, score: p.score });
+    });
+  });
+
+  console.table(matches);
+  console.log(`${matches.length} matches created across schools.`);
+  return { users, matches };
+};
+
 // Page bootstrap
 const page = document.body?.dataset?.page;
 if (page === "login") initLogin();
