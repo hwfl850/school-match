@@ -242,6 +242,14 @@ function generateMatchesForWeek(db, weekKey) {
       for (let j = i + 1; j < users.length; j++) {
         const a = users[i];
         const b = users[j];
+
+        // 18-month age difference limit
+        const aTime = new Date(a.dob).getTime();
+        const bTime = new Date(b.dob).getTime();
+        const diffMs = Math.abs(aTime - bTime);
+        const eighteenMonthsMs = 1.5 * 365.25 * 24 * 60 * 60 * 1000;
+        if (diffMs > eighteenMonthsMs) continue;
+
         const { score: baseScore, shared } = compatibilityScore(a.questionnaire.answers, b.questionnaire.answers);
         const bonus = shipBonus(db, weekKey, a.id, b.id);
         const score = Math.min(100, baseScore + bonus);
@@ -345,7 +353,7 @@ const server = http.createServer(async (req, res) => {
         if (!SCHOOLS.includes(school)) return badRequest(res, "Pick a supported school");
         const age = calcAge(dob);
         if (age == null) return badRequest(res, "Enter a valid date of birth");
-        if (age < 13 || age > 19) return badRequest(res, "This prototype only allows ages 13–19");
+        if (age < 14 || age > 19) return badRequest(res, "This prototype only allows ages 14–19");
         if (db.users.some((u) => u.username === username)) return badRequest(res, "Username already taken");
         if (!phoneRaw) return badRequest(res, "Phone number is required");
         const phone = phoneRaw.replace(/[^\d+]/g, "");
