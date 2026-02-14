@@ -342,7 +342,7 @@ async function initReveal() {
     revealBox.style.display = "none";
 
     if (m.status === "none") {
-      matchArea.innerHTML = `<div class="card"><h2>No match this week</h2><div class="muted">This can happen if there aren’t enough completed questionnaires in your school pool yet.</div></div>`;
+      matchArea.innerHTML = `<div class="card"><h2>No match found, check again next week</h2><div class="muted">This can happen if there aren’t enough completed questionnaires in your school pool yet.</div></div>`;
       return;
     }
 
