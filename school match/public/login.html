@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Login</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="login">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div class="muted small">Weekly compatibility drops (Tuesday 9pm)</div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/reveal.html">Weekly reveal</a>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Log in</h2>
+          <div class="muted">No browsing. Just one match per week, inside your school.</div>
+          <form id="loginForm" style="margin-top: 12px;">
+            <label>Username</label>
+            <input id="loginUser" autocomplete="username" placeholder="e.g. kai.w" />
+            <label>Password</label>
+            <input id="loginPass" type="password" autocomplete="current-password" />
+            <div style="margin-top: 12px;">
+              <button class="btn" type="submit">Log in</button>
+            </div>
+            <div id="loginErr" class="error"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Create account (age verification)</h2>
+          <div class="muted">
+            This prototype only allows ages 13–19. Your school selection determines your matching pool.
+          </div>
+          <form id="registerForm" style="margin-top: 12px;">
+            <label>Username (lowercase, letters/numbers only)</label>
+            <input id="regUser" autocomplete="username" placeholder="e.g. maya_17" />
+            <label>Password (8+ chars)</label>
+            <input id="regPass" type="password" autocomplete="new-password" />
+            <label>Date of birth</label>
+            <input id="regDob" type="date" />
+            <label>Profile photo (required)</label>
+            <input id="regPhoto" type="file" accept="image/*" />
+            <label>Phone number (only shown to your weekly match)</label>
+            <input id="regPhone" inputmode="tel" placeholder="e.g. (850) 555-0123" />
+            <label>School</label>
+            <select id="regSchool"></select>
+            <div style="margin-top: 12px;">
+              <button class="btn" type="submit">Create account</button>
+            </div>
+            <div id="regErr" class="error"></div>
+          </form>
+          <div class="muted small" style="margin-top: 12px;">
+            Safety note: real deployment would require stronger verification, moderation, and parental/school policy alignment.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Messages</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="messages">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/reveal.html">Weekly reveal</a>
+          <a class="pill" href="/profile.html">Profile</a>
+          <a class="pill" href="/users.html">Users</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2 id="threadTitle">Messages</h2>
+          <div class="muted small">This is a basic prototype chat (same-school only).</div>
+          <div id="thread" style="margin-top: 12px; max-height: 520px; overflow:auto; padding-right: 6px;"></div>
+          <form id="msgForm" class="msgbox">
+            <input id="msgText" placeholder="Write a message..." />
+            <button class="btn" type="submit">Send</button>
+          </form>
+          <div id="msgErr" class="error"></div>
+        </div>
+
+        <div class="card">
+          <h2>Contact options</h2>
+          <div class="muted">
+            In a real app, you’d also support “share my IG/Snap/phone” toggles and consent-based contact exchange. This prototype keeps it to in-app messages.
+          </div>
+          <div style="margin-top: 12px;">
+            <a class="btn secondary" href="/reveal.html">Back to weekly reveal</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

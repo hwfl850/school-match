@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Questionnaire</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="questionnaire">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/school.html">School</a>
+          <a class="pill" href="/reveal.html">Weekly reveal</a>
+          <a class="pill" href="/profile.html">Profile</a>
+          <a class="pill" href="/users.html">Users</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Questionnaire</h2>
+        <div class="muted">
+          Research-style questions across values, interests, lifestyle, and preferences. Higher compatibility = closer answers.
+        </div>
+        <div class="steps">
+          <div class="chip on">Values</div>
+          <div class="chip on">Interests</div>
+          <div class="chip on">Lifestyle</div>
+          <div class="chip on">Preferences</div>
+        </div>
+      </div>
+
+      <form id="qForm">
+        <div id="qContainer" style="margin-top: 12px;"></div>
+        <div class="card" style="margin-top: 12px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div class="muted">
+            Save anytime. Weekly match drops Tuesday at <b>9:00pm</b> (Central).
+          </div>
+          <button class="btn" type="submit">Save questionnaire</button>
+          <div id="qErr" class="error" style="width:100%;"></div>
+          <div id="qOk" class="ok" style="width:100%;"></div>
+        </div>
+      </form>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

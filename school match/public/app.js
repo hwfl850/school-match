@@ -1,0 +1,606 @@
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { "content-type": "application/json" },
+    credentials: "include",
+    ...opts
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed: ${res.status}`);
+  return data;
+}
+
+function fmtDateTime(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  } catch {
+    return iso;
+  }
+}
+
+function timeLeftMs(iso) {
+  const t = new Date(iso).getTime();
+  return t - Date.now();
+}
+
+function formatCountdown(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+}
+
+async function requireAuth() {
+  try {
+    return await api("/api/me", { method: "GET" });
+  } catch {
+    location.href = "/login.html";
+    return null;
+  }
+}
+
+async function logout() {
+  try {
+    await api("/api/logout", { method: "POST", body: JSON.stringify({}) });
+  } finally {
+    location.href = "/login.html";
+  }
+}
+
+function setTopbar(meData) {
+  const u = meData?.user;
+  if (!u) return;
+  const who = $("#who");
+  if (who) who.textContent = `${u.profile?.displayName || u.username} · ${u.school || "No school"}`;
+  const btn = $("#logoutBtn");
+  if (btn) btn.onclick = () => logout();
+}
+
+const QUESTIONNAIRE = [
+  // Values
+  { key: "v_risk", section: "Values", text: "Risk-taking vs. risk-averse: which is more you?", left: "Risk-taking", right: "Risk-averse" },
+  {
+    key: "v_rulebend",
+    section: "Values",
+    text: "If cheating was the only way to pass, would you do it?",
+    left: "Absolutely",
+    right: "Never"
+  },
+  {
+    key: "v_conflict",
+    section: "Values",
+    text: "When there’s conflict, I’d rather address it immediately than let it cool off.",
+    left: "Let it cool off",
+    right: "Address immediately"
+  },
+  // Interests
+  { key: "i_kendrick_bieber", section: "Interests", text: "Kendrick or Bieber?", left: "Kendrick", right: "Bieber" },
+  { key: "i_sports", section: "Interests", text: "Sports are a big part of my life.", left: "Not at all", right: "Very much" },
+  { key: "i_creative", section: "Interests", text: "Creative hobbies (art, writing, music, etc.) are my thing.", left: "Not at all", right: "Very much" },
+  // Lifestyle
+  { key: "l_sleep", section: "Lifestyle", text: "My ideal schedule is more early-bird than night-owl.", left: "Night-owl", right: "Early-bird" },
+  { key: "l_weekend", section: "Lifestyle", text: "My weekends are usually social.", left: "Low-key", right: "Social" },
+  // Relationship preferences
+  { key: "r_serious", section: "Preferences", text: "Right now I’m looking for something more serious.", left: "Casual", right: "Serious" },
+  { key: "r_pda", section: "Preferences", text: "I’m comfortable with public displays of affection (PDA).", left: "Not comfortable", right: "Very comfortable" }
+];
+
+function renderQuestionnaire(container, answers = {}) {
+  container.innerHTML = "";
+  let lastSection = null;
+  for (const q of QUESTIONNAIRE) {
+    if (q.section !== lastSection) {
+      const h = document.createElement("h3");
+      h.textContent = q.section;
+      h.style.margin = "14px 0 6px";
+      container.appendChild(h);
+      lastSection = q.section;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "card";
+    wrap.style.marginTop = "10px";
+
+    const p = document.createElement("div");
+    p.textContent = q.text;
+    p.style.fontWeight = "700";
+    wrap.appendChild(p);
+
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.alignItems = "center";
+    row.style.marginTop = "10px";
+
+    const left = document.createElement("div");
+    left.className = "muted small";
+    left.style.flex = "0 0 auto";
+    left.textContent = q.left;
+
+    const right = document.createElement("div");
+    right.className = "muted small";
+    right.style.flex = "0 0 auto";
+    right.textContent = q.right;
+
+    const radios = document.createElement("div");
+    radios.style.display = "flex";
+    radios.style.gap = "10px";
+    radios.style.flex = "1";
+    radios.style.justifyContent = "center";
+
+    for (let i = 1; i <= 5; i++) {
+      const id = `${q.key}_${i}`;
+      const label = document.createElement("label");
+      label.style.display = "inline-flex";
+      label.style.alignItems = "center";
+      label.style.gap = "6px";
+      label.style.margin = "0";
+      label.style.color = "var(--text)";
+      label.style.fontSize = "13px";
+      label.htmlFor = id;
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = q.key;
+      input.id = id;
+      input.value = String(i);
+      input.style.width = "auto";
+      input.style.margin = "0";
+      if (Number(answers[q.key]) === i) input.checked = true;
+
+      const span = document.createElement("span");
+      span.textContent = String(i);
+      span.className = "muted";
+
+      label.appendChild(input);
+      label.appendChild(span);
+      radios.appendChild(label);
+    }
+
+    row.appendChild(left);
+    row.appendChild(radios);
+    row.appendChild(right);
+    wrap.appendChild(row);
+    container.appendChild(wrap);
+  }
+}
+
+function collectAnswers(formEl) {
+  const answers = {};
+  for (const q of QUESTIONNAIRE) {
+    const el = formEl.querySelector(`input[name="${q.key}"]:checked`);
+    if (el) answers[q.key] = Number(el.value);
+  }
+  return answers;
+}
+
+function schoolOptions(selectEl, schools, selected) {
+  selectEl.innerHTML = "";
+  const def = document.createElement("option");
+  def.value = "";
+  def.textContent = "Select your school";
+  selectEl.appendChild(def);
+  for (const s of schools) {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = s;
+    if (s === selected) opt.selected = true;
+    selectEl.appendChild(opt);
+  }
+}
+
+function routeGuardHasSchool(meData) {
+  if (!meData?.user?.school) {
+    location.href = "/school.html";
+    return false;
+  }
+  return true;
+}
+
+async function initLogin() {
+  const schools = [
+    "Catholic High School",
+    "Pensacola High School",
+    "Washington High School",
+    "Gulf Breeze High School",
+    "Tate High School"
+  ];
+  schoolOptions($("#regSchool"), schools, "");
+
+  $("#loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#loginErr").textContent = "";
+    try {
+      await api("/api/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: $("#loginUser").value,
+          password: $("#loginPass").value
+        })
+      });
+      location.href = "/school.html";
+    } catch (err) {
+      $("#loginErr").textContent = String(err.message || err);
+    }
+  });
+
+  $("#registerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#regErr").textContent = "";
+    try {
+      const photoFile = $("#regPhoto")?.files?.[0] || null;
+      if (!photoFile) throw new Error("Please add a profile photo.");
+      const photoDataUrl = await fileToDataUrl(photoFile);
+
+      await api("/api/register", {
+        method: "POST",
+        body: JSON.stringify({
+          username: $("#regUser").value,
+          password: $("#regPass").value,
+          dob: $("#regDob").value,
+          school: $("#regSchool").value,
+          phone: $("#regPhone").value,
+          photoDataUrl
+        })
+      });
+      location.href = "/questionnaire.html";
+    } catch (err) {
+      $("#regErr").textContent = String(err.message || err);
+    }
+  });
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read photo"));
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function initSchool() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  schoolOptions($("#schoolSel"), meData.schools, meData.user.school);
+  $("#schoolForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#schoolErr").textContent = "";
+    try {
+      await api("/api/school", { method: "POST", body: JSON.stringify({ school: $("#schoolSel").value }) });
+      location.href = "/questionnaire.html";
+    } catch (err) {
+      $("#schoolErr").textContent = String(err.message || err);
+    }
+  });
+}
+
+async function initQuestionnaire() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const q = await api("/api/questionnaire", { method: "GET" });
+  const answers = q.questionnaire?.answers || {};
+  renderQuestionnaire($("#qContainer"), answers);
+
+  $("#qForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#qErr").textContent = "";
+    $("#qOk").textContent = "";
+    try {
+      const ans = collectAnswers($("#qForm"));
+      if (Object.keys(ans).length < 8) throw new Error("Please answer all (or almost all) questions.");
+      await api("/api/questionnaire", { method: "POST", body: JSON.stringify({ answers: ans }) });
+      $("#qOk").textContent = "Saved. Your next match will drop Tuesday at 9pm.";
+      setTimeout(() => (location.href = "/reveal.html"), 650);
+    } catch (err) {
+      $("#qErr").textContent = String(err.message || err);
+    }
+  });
+}
+
+async function initReveal() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const revealBox = $("#revealBox");
+  const countdown = $("#countdown");
+  const status = $("#status");
+  const matchArea = $("#matchArea");
+  const shipForm = $("#shipForm");
+  const shipPublic = $("#shipPublic");
+  const shipSuggestA = $("#shipSuggestA");
+  const shipSuggestB = $("#shipSuggestB");
+
+  async function refresh() {
+    const m = await api("/api/match", { method: "GET" });
+    status.textContent = `Weekly drop: ${fmtDateTime(m.revealAt)} (Central) · weekKey ${m.weekKey}`;
+
+    if (m.status === "locked") {
+      matchArea.innerHTML = "";
+      revealBox.style.display = "block";
+      const tick = () => {
+        const left = timeLeftMs(m.revealAt);
+        countdown.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
+        if (left <= 0) {
+          clearInterval(int);
+          refresh();
+        }
+      };
+      tick();
+      const int = setInterval(tick, 1000);
+      return;
+    }
+
+    revealBox.style.display = "none";
+
+    if (m.status === "none") {
+      matchArea.innerHTML = `<div class="card"><h2>No match this week</h2><div class="muted">This can happen if there aren’t enough completed questionnaires in your school pool yet.</div></div>`;
+      return;
+    }
+
+    const u = m.match.user;
+    const phone = m.match.phone;
+    const traits = (m.match.sharedTraits || [])
+      .map((t) => `<div class="trait"><b>${t.label}</b><span class="muted small">closeness ${t.closeness}</span></div>`)
+      .join("");
+    const photo = u.profile?.photoDataUrl
+      ? `<img src="${escapeHtml(u.profile.photoDataUrl)}" alt="Match photo" style="width:78px;height:78px;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);" />`
+      : `<div style="width:78px;height:78px;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;" class="muted small">No photo</div>`;
+    const phoneHtml = phone ? `<div class="trait"><b>Phone (only you can see)</b><span class="muted small">${escapeHtml(phone)}</span></div>` : "";
+    matchArea.innerHTML = `
+      <div class="matchCard">
+        <div class="muted small">Your match</div>
+        <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
+          ${photo}
+          <div style="flex:1;">
+            <h2 style="margin:0;">${u.profile?.displayName || u.username}</h2>
+            <div class="muted">${u.profile?.grade ? `Grade: ${escapeHtml(u.profile.grade)}` : ""}</div>
+          </div>
+        </div>
+        <div class="score">${m.match.score}<span class="muted" style="font-size:14px;"> / 100</span></div>
+        <div class="muted">Shared traits</div>
+        ${traits || `<div class="muted small" style="margin-top:8px;">Not enough overlapping answers yet (you can update your questionnaire anytime).</div>`}
+        ${phoneHtml}
+        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+          <a class="btn" href="/messages.html?withUserId=${encodeURIComponent(u.id)}">Message</a>
+          <a class="btn secondary" href="/profile.html">Edit profile</a>
+        </div>
+      </div>
+    `;
+
+    // Public shipping board (same-school, current week)
+    try {
+      const b = await api("/api/ships/public", { method: "GET" });
+      if (shipPublic) {
+        if (!b.pairs?.length) {
+          shipPublic.innerHTML = `<div class="muted small">No public ships yet for this week.</div>`;
+        } else {
+          shipPublic.innerHTML = b.pairs
+            .slice(0, 12)
+            .map(
+              (p) => `
+                <div class="trait">
+                  <div style="flex:1;">
+                    <b>${escapeHtml(p.aDisplay)} + ${escapeHtml(p.bDisplay)}</b>
+                    <div class="muted small">${p.votes} ship${p.votes === 1 ? "" : "s"}</div>
+                  </div>
+                  <div class="chip on">+odds</div>
+                </div>
+              `
+            )
+            .join("");
+        }
+      }
+    } catch {
+      // ignore in prototype
+    }
+  }
+
+  shipForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#shipErr").textContent = "";
+    $("#shipOk").textContent = "";
+    try {
+      await api("/api/ship", {
+        method: "POST",
+        body: JSON.stringify({ aUsername: $("#shipA").value, bUsername: $("#shipB").value })
+      });
+      $("#shipOk").textContent = "Shipped. This boosts the odds in this week's drop.";
+    } catch (err) {
+      $("#shipErr").textContent = String(err.message || err);
+    }
+  });
+
+  const wireSuggest = (inputEl, listEl) => {
+    if (!inputEl || !listEl) return;
+    let last = "";
+    let inflight = null;
+    inputEl.addEventListener("input", async () => {
+      const q = String(inputEl.value || "").trim();
+      if (q === last) return;
+      last = q;
+      if (inflight) inflight.abort();
+      inflight = new AbortController();
+      if (q.length < 1) {
+        listEl.innerHTML = "";
+        return;
+      }
+      try {
+        const r = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`, {
+          credentials: "include",
+          signal: inflight.signal
+        });
+        const data = await r.json();
+        if (!r.ok) return;
+        listEl.innerHTML = (data.users || [])
+          .slice(0, 10)
+          .map((u) => `<option value="${escapeHtml(u.username)}"></option>`)
+          .join("");
+      } catch {
+        // ignore
+      }
+    });
+  };
+  wireSuggest($("#shipA"), shipSuggestA);
+  wireSuggest($("#shipB"), shipSuggestB);
+  await refresh();
+}
+
+async function initProfile() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const u = meData.user;
+  $("#displayName").value = u.profile?.displayName || u.username;
+  $("#grade").value = u.profile?.grade || "";
+  $("#interests").value = u.profile?.interests || "";
+  $("#bio").value = u.profile?.bio || "";
+  $("#phone").value = u.profile?.phone || "";
+
+  $("#profileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#profErr").textContent = "";
+    $("#profOk").textContent = "";
+    try {
+      const photoFile = $("#photo")?.files?.[0] || null;
+      const photoDataUrl = photoFile ? await fileToDataUrl(photoFile) : null;
+      await api("/api/profile", {
+        method: "POST",
+        body: JSON.stringify({
+          displayName: $("#displayName").value,
+          grade: $("#grade").value,
+          interests: $("#interests").value,
+          bio: $("#bio").value,
+          phone: $("#phone").value,
+          photoDataUrl
+        })
+      });
+      $("#profOk").textContent = "Saved.";
+    } catch (err) {
+      $("#profErr").textContent = String(err.message || err);
+    }
+  });
+}
+
+async function initMessages() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const params = new URLSearchParams(location.search);
+  const withUserId = params.get("withUserId");
+  if (!withUserId) {
+    $("#thread").innerHTML = `<div class="card"><h2>Pick a thread</h2><div class="muted">Go to your weekly reveal and click Message.</div><a class="btn" href="/reveal.html" style="margin-top:10px;">Go to reveal</a></div>`;
+    return;
+  }
+
+  async function refresh() {
+    const t = await api(`/api/messages/thread?withUserId=${encodeURIComponent(withUserId)}`, { method: "GET" });
+    $("#threadTitle").textContent = `Chat with ${t.withUser.profile?.displayName || t.withUser.username}`;
+    const meId = meData.user.id;
+    $("#thread").innerHTML = t.messages
+      .map((m) => {
+        const cls = m.fromUserId === meId ? "bubble me" : "bubble";
+        const who = m.fromUserId === meId ? "You" : (t.withUser.profile?.displayName || t.withUser.username);
+        return `<div class="${cls}"><div class="muted small">${who} · ${fmtDateTime(m.createdAt)}</div><div>${escapeHtml(m.text)}</div></div>`;
+      })
+      .join("");
+    $("#thread").scrollTop = $("#thread").scrollHeight;
+  }
+
+  $("#msgForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#msgErr").textContent = "";
+    try {
+      const text = $("#msgText").value;
+      $("#msgText").value = "";
+      await api("/api/messages/send", { method: "POST", body: JSON.stringify({ toUserId: withUserId, text }) });
+      await refresh();
+    } catch (err) {
+      $("#msgErr").textContent = String(err.message || err);
+    }
+  });
+
+  await refresh();
+}
+
+async function initUsers() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const meta = $("#usersMeta");
+  const list = $("#usersList");
+  const search = $("#userSearch");
+
+  const render = (users) => {
+    if (!users.length) {
+      list.innerHTML = `<div class="muted small">No users found.</div>`;
+      return;
+    }
+    list.innerHTML = users
+      .slice(0, 200)
+      .map(
+        (u) => `
+          <div class="trait">
+            <div style="flex:1;">
+              <b>${escapeHtml(u.username)}</b>
+              <div class="muted small">${escapeHtml(u.displayName || "")}${u.grade ? ` · Grade ${escapeHtml(u.grade)}` : ""}</div>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+  };
+
+  const all = await api("/api/users", { method: "GET" });
+  meta.textContent = `${all.school} · ${all.users.length} user${all.users.length === 1 ? "" : "s"}`;
+  render(all.users);
+
+  search.addEventListener("input", async () => {
+    const q = String(search.value || "").trim();
+    if (!q) {
+      render(all.users);
+      return;
+    }
+    try {
+      const s = await api(`/api/users/search?q=${encodeURIComponent(q)}`, { method: "GET" });
+      // Map search response to the list format.
+      const mapped = (s.users || []).map((u) => ({ username: u.username, displayName: u.displayName, grade: "" }));
+      render(mapped);
+    } catch {
+      // ignore
+    }
+  });
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+// Page bootstrap
+const page = document.body?.dataset?.page;
+if (page === "login") initLogin();
+if (page === "school") initSchool();
+if (page === "questionnaire") initQuestionnaire();
+if (page === "reveal") initReveal();
+if (page === "profile") initProfile();
+if (page === "messages") initMessages();
+if (page === "users") initUsers();

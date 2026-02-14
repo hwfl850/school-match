@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Profile</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="profile">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/reveal.html">Weekly reveal</a>
+          <a class="pill" href="/questionnaire.html">Questionnaire</a>
+          <a class="pill" href="/users.html">Users</a>
+          <a class="pill" href="/messages.html">Messages</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Basic profile</h2>
+          <div class="muted">Keep it short. Weekly drops are the main event.</div>
+          <form id="profileForm" style="margin-top: 12px;">
+            <label>Display name</label>
+            <input id="displayName" />
+            <label>Grade</label>
+            <input id="grade" placeholder="e.g. 11" />
+            <label>Interests (comma-separated)</label>
+            <input id="interests" placeholder="music, gym, art, beach..." />
+            <label>Bio</label>
+            <textarea id="bio" placeholder="A couple lines about you..."></textarea>
+            <label>Profile photo (optional update)</label>
+            <input id="photo" type="file" accept="image/*" />
+            <label>Phone number (only shown to your weekly match)</label>
+            <input id="phone" inputmode="tel" placeholder="e.g. (850) 555-0123" />
+            <div style="margin-top: 12px;">
+              <button class="btn" type="submit">Save profile</button>
+            </div>
+            <div id="profErr" class="error"></div>
+            <div id="profOk" class="ok"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>How matching works</h2>
+          <div class="muted">
+            Once per week, the system generates a single compatibility-based match inside your school. Your score is based on similarity across values, interests, lifestyle, and relationship preferences.
+          </div>
+          <div class="muted small" style="margin-top: 12px;">
+            Real deployment would need: stronger identity verification, moderation tooling, reporting, and safety policies.
+          </div>
+          <div style="margin-top: 12px;">
+            <a class="btn secondary" href="/questionnaire.html">Update questionnaire</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Users</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="users">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/reveal.html">Weekly reveal</a>
+          <a class="pill" href="/questionnaire.html">Questionnaire</a>
+          <a class="pill" href="/profile.html">Profile</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Users in your school</h2>
+          <div class="muted">This is a simple list for the prototype (same-school only).</div>
+          <label style="margin-top:12px;">Search usernames</label>
+          <input id="userSearch" placeholder="type a username..." />
+          <div id="usersMeta" class="muted small" style="margin-top:10px;"></div>
+          <div id="usersList" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Tip</h2>
+          <div class="muted">
+            Use this list to find usernames for shipping. Autocomplete also works on the ship inputs.
+          </div>
+          <div style="margin-top:12px;">
+            <a class="btn secondary" href="/reveal.html">Go ship a pair</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>
+

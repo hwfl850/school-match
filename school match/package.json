@@ -1,0 +1,12 @@
+{
+  "name": "school-match",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "TZ=America/Chicago node --watch server.js",
+    "start": "TZ=America/Chicago node server.js",
+    "generate": "TZ=America/Chicago node tasks/generate-weekly-matches.js"
+  }
+}
+

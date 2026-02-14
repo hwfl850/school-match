@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · School</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="school">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/questionnaire.html">Questionnaire</a>
+          <a class="pill" href="/reveal.html">Weekly reveal</a>
+          <a class="pill" href="/users.html">Users</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Choose your school pool</h2>
+        <div class="muted">
+          Each school is a separate matching pool. Your weekly match will always be generated inside your school.
+        </div>
+        <form id="schoolForm" style="margin-top: 12px; max-width: 520px;">
+          <label>School</label>
+          <select id="schoolSel"></select>
+          <div style="margin-top: 12px;">
+            <button class="btn" type="submit">Save & continue</button>
+          </div>
+          <div id="schoolErr" class="error"></div>
+        </form>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>
