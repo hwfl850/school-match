@@ -8,9 +8,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 5000);
-const DATA_DIR = path.join(__dirname, "data");
+const ROOT_DIR = path.join(__dirname, "..");
+const DATA_DIR = path.join(ROOT_DIR, "storage");
 const DB_PATH = path.join(DATA_DIR, "db.json");
-const PUBLIC_DIR = path.join(__dirname, "public");
+const PUBLIC_DIR = path.join(ROOT_DIR, "static");
 
 const SCHOOLS = [
   "Catholic High School",
