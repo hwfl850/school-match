@@ -166,7 +166,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/") {
       const filePath = path.join(PUBLIC_DIR, "login.html");
       const data = readFileSync(filePath);
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": data.length });
+      res.writeHead(200, { 
+        "content-type": "text/html; charset=utf-8", 
+        "content-length": data.length,
+        "cache-control": "no-cache"
+      });
       res.end(data);
       return;
     }
