@@ -274,34 +274,24 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (rawUrl === "/" || rawUrl === "") {
-    const ua = (req.headers["user-agent"] || "").toLowerCase();
-    if (
-      req.method === "HEAD" ||
-      ua.includes("googlehc") ||
-      ua.includes("health") ||
-      ua.includes("kube") ||
-      !ua
-    ) {
+    if (req.method === "HEAD" || req.method === "OPTIONS") {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("ok");
       return;
     }
+    const accept = (req.headers["accept"] || "");
+    if (accept.includes("text/html")) {
+      res.writeHead(302, { "location": "/login.html" });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end("ok");
+    return;
   }
 
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
-
-    if (url.pathname === "/") {
-      const filePath = path.join(PUBLIC_DIR, "login.html");
-      const data = readFileSync(filePath);
-      res.writeHead(200, { 
-        "content-type": "text/html; charset=utf-8", 
-        "content-length": data.length,
-        "cache-control": "no-cache"
-      });
-      res.end(data);
-      return;
-    }
 
     // Static serving for GET requests only
     if (req.method === "GET" && serveStatic(req, res)) return;
