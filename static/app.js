@@ -337,60 +337,42 @@ async function initReveal() {
   setTopbar(meData);
   if (!routeGuardHasSchool(meData)) return;
 
-  const revealBox = $("#revealBox");
-  const countdown = $("#countdown");
-  const nextDropBox = $("#nextDropBox");
-  const nextCountdown = $("#nextCountdown");
-  const nextDropDate = $("#nextDropDate");
+  const countdownEl = $("#countdown");
+  const countdownDate = $("#countdownDate");
   const status = $("#status");
   const matchArea = $("#matchArea");
   const shipForm = $("#shipForm");
   const shipPublic = $("#shipPublic");
   const shipSuggestA = $("#shipSuggestA");
   const shipSuggestB = $("#shipSuggestB");
-  let nextDropInterval = null;
+  let countdownInterval = null;
 
-  function startNextDropCountdown(nextRevealAt) {
-    if (nextDropInterval) clearInterval(nextDropInterval);
-    if (!nextDropBox) return;
-    nextDropBox.style.display = "block";
-    if (nextDropDate) nextDropDate.textContent = fmtDateTime(nextRevealAt) + " (Central)";
+  function startCountdown(targetIso) {
+    if (countdownInterval) clearInterval(countdownInterval);
+    if (countdownDate) countdownDate.textContent = fmtDateTime(targetIso) + " (Central)";
     const tick = () => {
-      const left = timeLeftMs(nextRevealAt);
-      if (nextCountdown) nextCountdown.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
+      const left = timeLeftMs(targetIso);
+      if (countdownEl) countdownEl.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
       if (left <= 0) {
-        clearInterval(nextDropInterval);
+        clearInterval(countdownInterval);
         refresh();
       }
     };
     tick();
-    nextDropInterval = setInterval(tick, 1000);
+    countdownInterval = setInterval(tick, 1000);
   }
 
   async function refresh() {
     const m = await api("/api/match", { method: "GET" });
-    status.textContent = `Weekly drop: ${fmtDateTime(m.revealAt)} (Central) · weekKey ${m.weekKey}`;
+    const dropTarget = m.status === "locked" ? m.revealAt : (m.nextRevealAt || m.revealAt);
+    if (dropTarget) startCountdown(dropTarget);
+    status.textContent = m.status === "locked"
+      ? "Matches haven't dropped yet"
+      : `Last drop: ${fmtDateTime(m.revealAt)} (Central)`;
 
     if (m.status === "locked") {
       matchArea.innerHTML = "";
-      nextDropBox.style.display = "none";
-      revealBox.style.display = "block";
-      const tick = () => {
-        const left = timeLeftMs(m.revealAt);
-        countdown.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
-        if (left <= 0) {
-          clearInterval(int);
-          refresh();
-        }
-      };
-      tick();
-      const int = setInterval(tick, 1000);
       return;
-    }
-
-    revealBox.style.display = "none";
-    if (m.nextRevealAt) {
-      startNextDropCountdown(m.nextRevealAt);
     }
 
     if (m.status === "none") {
