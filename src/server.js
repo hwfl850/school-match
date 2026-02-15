@@ -152,13 +152,22 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    // Immediate health check response for any HTTP method
-    if (url.pathname === "/healthz" || url.pathname === "/") {
+    // Immediate health check response for /healthz
+    if (url.pathname === "/healthz") {
       res.writeHead(200, { 
         "content-type": "text/plain; charset=utf-8",
         "cache-control": "no-cache"
       });
       res.end("ok");
+      return;
+    }
+
+    // Serve login.html for root path
+    if (url.pathname === "/") {
+      const filePath = path.join(PUBLIC_DIR, "login.html");
+      const data = readFileSync(filePath);
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": data.length });
+      res.end(data);
       return;
     }
 
