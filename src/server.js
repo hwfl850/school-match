@@ -116,6 +116,11 @@ function calcAge(dobIso, now = new Date()) {
   return age;
 }
 
+function safeUser(u) {
+  const { passSalt, passHash, ...rest } = u;
+  return rest;
+}
+
 function hashPassword(password, saltHex) {
   const salt = Buffer.from(saltHex, "hex");
   const key = scryptSync(password, salt, 32);
