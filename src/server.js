@@ -203,8 +203,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Static serving is handled explicitly for non-root paths to avoid interference
-    if (serveStatic(req, res)) return;
+    // Static serving for GET requests only
+    if (req.method === "GET" && serveStatic(req, res)) return;
 
     // API
     if (url.pathname.startsWith("/api/")) {
@@ -638,8 +638,11 @@ const server = http.createServer(async (req, res) => {
 
     return notFound(res);
   } catch (err) {
-    res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify({ error: "Internal error" }));
+    console.error("Request error:", req.method, req.url, err);
+    if (!res.headersSent) {
+      res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "Internal error" }));
+    }
   }
 });
 
