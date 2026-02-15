@@ -274,19 +274,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (rawUrl === "/" || rawUrl === "") {
-    if (req.method === "HEAD" || req.method === "OPTIONS") {
-      res.writeHead(200, { "content-type": "text/plain" });
-      res.end("ok");
-      return;
-    }
-    const accept = (req.headers["accept"] || "");
-    if (accept.includes("text/html")) {
-      res.writeHead(302, { "location": "/login.html" });
-      res.end();
-      return;
-    }
-    res.writeHead(200, { "content-type": "text/plain" });
-    res.end("ok");
+    const body = '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=/login.html"></head><body></body></html>';
+    res.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+      "content-length": Buffer.byteLength(body),
+      "cache-control": "no-cache"
+    });
+    res.end(body);
     return;
   }
 
