@@ -213,14 +213,21 @@ async function initLogin() {
     e.preventDefault();
     $("#loginErr").textContent = "";
     try {
-      await api("/api/login", {
+      const loginRes = await api("/api/login", {
         method: "POST",
         body: JSON.stringify({
           username: $("#loginUser").value,
           password: $("#loginPass").value
         })
       });
-      location.href = "/school.html";
+      const u = loginRes.user;
+      if (u?.school && u?.questionnaire?.completedAt) {
+        location.href = "/reveal.html";
+      } else if (u?.school) {
+        location.href = "/questionnaire.html";
+      } else {
+        location.href = "/school.html";
+      }
     } catch (err) {
       $("#loginErr").textContent = String(err.message || err);
     }
@@ -271,7 +278,11 @@ async function initSchool() {
     $("#schoolErr").textContent = "";
     try {
       await api("/api/school", { method: "POST", body: JSON.stringify({ school: $("#schoolSel").value }) });
-      location.href = "/questionnaire.html";
+      if (meData.user?.questionnaire?.completedAt) {
+        location.href = "/reveal.html";
+      } else {
+        location.href = "/questionnaire.html";
+      }
     } catch (err) {
       $("#schoolErr").textContent = String(err.message || err);
     }
@@ -424,7 +435,7 @@ async function initReveal() {
         }
       }
     } catch {
-      // ignore in prototype
+      // ignore
     }
   }
 
