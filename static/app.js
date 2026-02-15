@@ -341,6 +341,7 @@ async function initReveal() {
   const countdownDate = $("#countdownDate");
   const status = $("#status");
   const matchArea = $("#matchArea");
+  const schoolMatchesArea = $("#schoolMatchesArea");
   const shipForm = $("#shipForm");
   const shipPublic = $("#shipPublic");
   const shipSuggestA = $("#shipSuggestA");
@@ -376,10 +377,10 @@ async function initReveal() {
     }
 
     if (m.status === "none") {
-      matchArea.innerHTML = `<div class="card"><h2>No match found, check again next week</h2><div class="muted">This can happen if there aren’t enough completed questionnaires in your school pool yet.</div></div>`;
-      return;
+      matchArea.innerHTML = `<div class="muted" style="padding:8px 0;">No match for you this week. This can happen if there aren't enough completed questionnaires in your school pool yet.</div>`;
     }
 
+    if (m.status === "ready") {
     const u = m.match.user;
     const phone = m.match.phone;
     const traits = (m.match.sharedTraits || [])
@@ -409,6 +410,7 @@ async function initReveal() {
         </div>
       </div>
     `;
+    }
 
     // Public shipping board (same-school, current week)
     try {
@@ -435,6 +437,44 @@ async function initReveal() {
       }
     } catch {
       // ignore
+    }
+
+    // School-wide matches for this week
+    if (schoolMatchesArea) {
+      try {
+        const sm = await api("/api/school-matches", { method: "GET" });
+        if (sm.status === "locked") {
+          schoolMatchesArea.innerHTML = "";
+        } else if (!sm.matches?.length) {
+          schoolMatchesArea.innerHTML = `<div style="margin-top:8px;"><div class="muted small">No matches were made in your school this week.</div></div>`;
+        } else {
+          schoolMatchesArea.innerHTML = `
+            <div style="margin-top:8px;">
+              <h3 style="margin:0 0 10px;">All matches in ${escapeHtml(meData.user.school)}</h3>
+              ${sm.matches.map(m => `
+                <div class="matchCard" style="margin-bottom:10px; padding:12px;">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="flex:1; text-align:center;">
+                      ${m.userA.photo ? `<img src="${escapeHtml(m.userA.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
+                      <div class="muted small">${escapeHtml(m.userA.displayName)}</div>
+                    </div>
+                    <div style="text-align:center;">
+                      <div class="muted" style="font-weight:900;">+</div>
+                      <div class="muted small">${m.score}</div>
+                    </div>
+                    <div style="flex:1; text-align:center;">
+                      ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
+                      <div class="muted small">${escapeHtml(m.userB.displayName)}</div>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+      } catch {
+        // ignore
+      }
     }
   }
 
