@@ -304,7 +304,7 @@ function safeUser(u) {
 function serveStatic(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   let pathname = url.pathname;
-  if (pathname === "/") pathname = "/login.html";
+  if (pathname === "/") return false; // Let the health check/root handler handle this
   if (pathname.includes("..")) return false;
 
   const filePath = path.join(PUBLIC_DIR, pathname);
@@ -329,7 +329,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    if (req.method === "GET" && url.pathname === "/healthz") {
+    if (req.method === "GET" && (url.pathname === "/healthz" || url.pathname === "/")) {
       res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
       res.end("ok");
       return;
