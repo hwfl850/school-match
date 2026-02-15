@@ -335,6 +335,9 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Static serving is handled explicitly for non-root paths to avoid interference
+    if (serveStatic(req, res)) return;
+
     // API
     if (url.pathname.startsWith("/api/")) {
       const db = readDb();
