@@ -21,6 +21,9 @@ const SCHOOLS = [
   "Tate High School"
 ];
 
+// Initialize database before server starts
+ensureDb();
+
 function ensureDb() {
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
   if (!existsSync(DB_PATH)) {
@@ -329,8 +332,12 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    if (req.method === "GET" && (url.pathname === "/healthz" || url.pathname === "/")) {
-      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    // Immediate health check response for any HTTP method
+    if (url.pathname === "/healthz" || url.pathname === "/") {
+      res.writeHead(200, { 
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-cache"
+      });
       res.end("ok");
       return;
     }
