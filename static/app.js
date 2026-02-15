@@ -312,12 +312,32 @@ async function initReveal() {
 
   const revealBox = $("#revealBox");
   const countdown = $("#countdown");
+  const nextDropBox = $("#nextDropBox");
+  const nextCountdown = $("#nextCountdown");
+  const nextDropDate = $("#nextDropDate");
   const status = $("#status");
   const matchArea = $("#matchArea");
   const shipForm = $("#shipForm");
   const shipPublic = $("#shipPublic");
   const shipSuggestA = $("#shipSuggestA");
   const shipSuggestB = $("#shipSuggestB");
+  let nextDropInterval = null;
+
+  function startNextDropCountdown(nextRevealAt) {
+    if (nextDropInterval) clearInterval(nextDropInterval);
+    nextDropBox.style.display = "block";
+    nextDropDate.textContent = fmtDateTime(nextRevealAt) + " (Central)";
+    const tick = () => {
+      const left = timeLeftMs(nextRevealAt);
+      nextCountdown.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
+      if (left <= 0) {
+        clearInterval(nextDropInterval);
+        refresh();
+      }
+    };
+    tick();
+    nextDropInterval = setInterval(tick, 1000);
+  }
 
   async function refresh() {
     const m = await api("/api/match", { method: "GET" });
@@ -325,6 +345,7 @@ async function initReveal() {
 
     if (m.status === "locked") {
       matchArea.innerHTML = "";
+      nextDropBox.style.display = "none";
       revealBox.style.display = "block";
       const tick = () => {
         const left = timeLeftMs(m.revealAt);
@@ -340,6 +361,9 @@ async function initReveal() {
     }
 
     revealBox.style.display = "none";
+    if (m.nextRevealAt) {
+      startNextDropCountdown(m.nextRevealAt);
+    }
 
     if (m.status === "none") {
       matchArea.innerHTML = `<div class="card"><h2>No match found, check again next week</h2><div class="muted">This can happen if there aren’t enough completed questionnaires in your school pool yet.</div></div>`;

@@ -654,7 +654,8 @@ const server = http.createServer(async (req, res) => {
             ok: true,
             status: "none",
             weekKey,
-            revealAt: revealAtDate.toISOString()
+            revealAt: revealAtDate.toISOString(),
+            nextRevealAt: getNextTuesday9pm(now).toISOString()
           });
         }
 
@@ -665,6 +666,7 @@ const server = http.createServer(async (req, res) => {
           status: "ready",
           weekKey,
           revealAt: revealAtDate.toISOString(),
+          nextRevealAt: getNextTuesday9pm(now).toISOString(),
           match: {
             user: safeUser(other),
             phone: other?.contact?.phone || null,
