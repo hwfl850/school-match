@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Admin Dashboard</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="admin">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>Admin Dashboard</h1>
+            <div id="who" class="muted small">Preview and edit the weekly drop</div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/reveal.html">Back to App</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Drop Management</h2>
+          <div id="adminStatus" class="muted">Loading...</div>
+          <div style="margin-top: 12px; display: flex; gap: 10px;">
+            <button class="btn" id="generateBtn">Generate Current Week Matches</button>
+            <button class="btn secondary" id="clearBtn">Clear This Week's Matches</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Pending Matches Preview</h2>
+          <div class="muted">Review matches before they are finalized or revealed.</div>
+          <div id="previewArea" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -677,6 +677,105 @@ window.simulateDrop = async (count = 20) => {
   return { users, matches };
 };
 
+async function initAdmin() {
+  const meData = await requireAuth();
+  if (!meData || meData.user.username !== "admin") {
+    location.href = "/login.html";
+    return;
+  }
+  setTopbar(meData);
+
+  const adminStatus = $("#adminStatus");
+  const previewArea = $("#previewArea");
+
+  async function refresh() {
+    try {
+      const data = await api("/api/admin/preview");
+      adminStatus.textContent = `Current Week: ${data.weekKey} · Matches: ${data.matches.length}`;
+      if (data.matches.length === 0) {
+        previewArea.innerHTML = `<div class="muted">No matches generated yet for this week.</div>`;
+      } else {
+        previewArea.innerHTML = data.matches.map(m => `
+          <div class="trait">
+            <div style="flex:1;">
+              <b>Match ${m.id}</b>
+              <div class="muted small">${m.school} · Score: ${m.score}</div>
+              <div class="muted small">User IDs: ${m.aUserId} + ${m.bUserId}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+    } catch (err) {
+      adminStatus.textContent = "Error: " + err.message;
+    }
+  }
+
+  $("#generateBtn").onclick = async () => {
+    try {
+      await api("/api/admin/generate", { method: "POST", body: JSON.stringify({}) });
+      refresh();
+    } catch (err) { alert(err.message); }
+  };
+
+  $("#clearBtn").onclick = async () => {
+    if (!confirm("Are you sure? This will delete ALL matches for this week.")) return;
+    try {
+      await api("/api/admin/clear", { method: "POST", body: JSON.stringify({}) });
+      refresh();
+    } catch (err) { alert(err.message); }
+  };
+
+  refresh();
+}
+
+async function initSchoolMatches() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const area = $("#allMatchesArea");
+  const dropDate = $("#dropDate");
+
+  async function refresh() {
+    try {
+      const data = await api("/api/school-matches");
+      if (data.status === "locked") {
+        area.innerHTML = `<div class="card"><h2>Drops are still locked</h2><div class="muted">Come back on ${fmtDateTime(data.revealAt)} to see everyone's matches!</div></div>`;
+        return;
+      }
+      dropDate.textContent = `Drop Week: ${data.weekKey}`;
+      if (!data.matches?.length) {
+        area.innerHTML = `<div class="muted">No matches found for this week in ${meData.user.school}.</div>`;
+        return;
+      }
+
+      area.innerHTML = data.matches.map(m => `
+        <div class="matchCard">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+             <div class="score" style="margin:0; font-size:24px;">${m.score}</div>
+             <div class="muted small">Match</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:12px; margin-top:10px;">
+            <div style="flex:1; text-align:center;">
+              ${m.userA.photo ? `<img src="${escapeHtml(m.userA.photo)}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:50px;height:50px;border-radius:50%;background:#333;margin:auto;"></div>`}
+              <div class="muted small">${escapeHtml(m.userA.displayName)}</div>
+            </div>
+            <div class="muted" style="font-weight:900;">+</div>
+            <div style="flex:1; text-align:center;">
+              ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:50px;height:50px;border-radius:50%;background:#333;margin:auto;"></div>`}
+              <div class="muted small">${escapeHtml(m.userB.displayName)}</div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    } catch (err) {
+      area.innerHTML = `<div class="error">${err.message}</div>`;
+    }
+  }
+  refresh();
+}
+
 // Page bootstrap
 const page = document.body?.dataset?.page;
 if (page === "login") initLogin();
@@ -686,3 +785,5 @@ if (page === "reveal") initReveal();
 if (page === "profile") initProfile();
 if (page === "messages") initMessages();
 if (page === "users") initUsers();
+if (page === "admin") initAdmin();
+if (page === "school-matches") initSchoolMatches();

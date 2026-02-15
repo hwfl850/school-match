@@ -622,6 +622,52 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true, weekKey, school, pairs });
       }
 
+      if (req.method === "GET" && url.pathname === "/api/admin/preview") {
+        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        const weekKey = currentWeekKey(new Date());
+        const matches = db.matches.filter(m => m.weekKey === weekKey);
+        return json(res, 200, { ok: true, matches, weekKey });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/generate") {
+        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        const weekKey = currentWeekKey(new Date());
+        const changed = generateMatchesForWeek(db, weekKey);
+        if (changed) writeDb(db);
+        return json(res, 200, { ok: true, changed });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/clear") {
+        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        const weekKey = currentWeekKey(new Date());
+        db.matches = db.matches.filter(m => m.weekKey !== weekKey);
+        writeDb(db);
+        return json(res, 200, { ok: true });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/school-matches") {
+        if (!me.school) return badRequest(res, "Missing school");
+        const now = new Date();
+        const revealAtDate = getLastTuesday9pm(now);
+        if (now.getTime() < revealAtDate.getTime()) {
+          return json(res, 200, { ok: true, status: "locked", revealAt: revealAtDate.toISOString() });
+        }
+
+        const weekKey = currentWeekKey(now);
+        const matches = db.matches.filter(m => m.weekKey === weekKey && m.school === me.school);
+        const results = matches.map(m => {
+          const uA = db.users.find(u => u.id === m.aUserId);
+          const uB = db.users.find(u => u.id === m.bUserId);
+          return {
+            id: m.id,
+            score: m.score,
+            userA: { id: uA.id, username: uA.username, displayName: uA.profile?.displayName || uA.username, photo: uA.profile?.photoDataUrl },
+            userB: { id: uB.id, username: uB.username, displayName: uB.profile?.displayName || uB.username, photo: uB.profile?.photoDataUrl }
+          };
+        });
+        return json(res, 200, { ok: true, status: "revealed", matches: results, weekKey });
+      }
+
       if (req.method === "GET" && url.pathname === "/api/match") {
         const now = new Date();
         const weekKey = currentWeekKey(now);
