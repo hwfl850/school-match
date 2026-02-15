@@ -116,6 +116,17 @@ function calcAge(dobIso, now = new Date()) {
   return age;
 }
 
+function getAuthedUser(db, req) {
+  const cookies = parseCookies(req);
+  const token = cookies.sm_session;
+  if (!token) return null;
+  const session = db.sessions.find(
+    (s) => s.token === token && new Date(s.expiresAt) > new Date()
+  );
+  if (!session) return null;
+  return db.users.find((u) => u.id === session.userId) || null;
+}
+
 function safeUser(u) {
   const { passSalt, passHash, ...rest } = u;
   return rest;
@@ -151,6 +162,75 @@ function getLastTuesday9pm(now = new Date()) {
   // If it's Tuesday but before 9pm, last drop was previous week.
   if (d.getTime() < last.getTime()) last.setDate(last.getDate() - 7);
   return last;
+}
+
+function getNextTuesday9pm(now = new Date()) {
+  const last = getLastTuesday9pm(now);
+  const next = new Date(last);
+  next.setDate(next.getDate() + 7);
+  return next;
+}
+
+function currentWeekKey(now = new Date()) {
+  return formatLocalYMD(getLastTuesday9pm(now));
+}
+
+function computeCompatibility(a, b) {
+  if (!a.questionnaire?.answers || !b.questionnaire?.answers) return 0;
+  const aAns = a.questionnaire.answers;
+  const bAns = b.questionnaire.answers;
+  const keys = [...new Set([...Object.keys(aAns), ...Object.keys(bAns)])];
+  if (keys.length === 0) return 0;
+  let total = 0;
+  for (const k of keys) {
+    const av = aAns[k] ?? 3;
+    const bv = bAns[k] ?? 3;
+    const diff = Math.abs(av - bv);
+    total += (4 - diff) / 4;
+  }
+  return Math.round((total / keys.length) * 100);
+}
+
+function generateMatchesForWeek(db, weekKey) {
+  const existing = db.matches.filter((m) => m.weekKey === weekKey);
+  if (existing.length > 0) return false;
+
+  const schools = [...new Set(db.users.map((u) => u.school).filter(Boolean))];
+  for (const school of schools) {
+    const pool = db.users.filter((u) => u.school === school && u.questionnaire);
+    const used = new Set();
+    const pairs = [];
+    for (let i = 0; i < pool.length; i++) {
+      if (used.has(pool[i].id)) continue;
+      let bestJ = -1;
+      let bestScore = -1;
+      for (let j = i + 1; j < pool.length; j++) {
+        if (used.has(pool[j].id)) continue;
+        const score = computeCompatibility(pool[i], pool[j]);
+        if (score > bestScore) {
+          bestScore = score;
+          bestJ = j;
+        }
+      }
+      if (bestJ >= 0) {
+        used.add(pool[i].id);
+        used.add(pool[bestJ].id);
+        pairs.push({ a: pool[i], b: pool[bestJ], score: bestScore });
+      }
+    }
+    for (const p of pairs) {
+      db.matches.push({
+        id: newId("m_"),
+        weekKey,
+        school,
+        aUserId: p.a.id,
+        bUserId: p.b.id,
+        score: p.score,
+        createdAt: new Date().toISOString()
+      });
+    }
+  }
+  return true;
 }
 
 function serveStatic(req, res) {
