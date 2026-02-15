@@ -266,16 +266,31 @@ function serveStatic(req, res) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.url === "/healthz" || req.url === "/healthz/") {
+  const rawUrl = req.url.split("?")[0];
+  if (rawUrl === "/healthz" || rawUrl === "/healthz/") {
     res.writeHead(200, { "content-type": "text/plain" });
     res.end("ok");
     return;
   }
 
+  if (rawUrl === "/" || rawUrl === "") {
+    const ua = (req.headers["user-agent"] || "").toLowerCase();
+    if (
+      req.method === "HEAD" ||
+      ua.includes("googlehc") ||
+      ua.includes("health") ||
+      ua.includes("kube") ||
+      !ua
+    ) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("ok");
+      return;
+    }
+  }
+
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    // Serve login.html for root path
     if (url.pathname === "/") {
       const filePath = path.join(PUBLIC_DIR, "login.html");
       const data = readFileSync(filePath);
