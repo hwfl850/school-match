@@ -148,6 +148,38 @@ function getLastTuesday9pm(now = new Date()) {
   return last;
 }
 
+function serveStatic(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  let pathname = url.pathname;
+  if (pathname === "/") return false;
+  if (pathname.includes("..")) return false;
+
+  const filePath = path.join(PUBLIC_DIR, pathname);
+  if (!existsSync(filePath)) return false;
+
+  const ext = path.extname(filePath).toLowerCase();
+  const typeMap = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".json": "application/json; charset=utf-8"
+  };
+  const type = typeMap[ext] || "application/octet-stream";
+  const data = readFileSync(filePath);
+  res.writeHead(200, { 
+    "content-type": type, 
+    "content-length": data.length,
+    "cache-control": "public, max-age=3600"
+  });
+  res.end(data);
+  return true;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
