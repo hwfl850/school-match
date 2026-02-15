@@ -181,18 +181,14 @@ function serveStatic(req, res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (req.url === "/healthz" || req.url === "/healthz/") {
+    res.writeHead(200, { "content-type": "text/plain" });
+    res.end("ok");
+    return;
+  }
+
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
-
-    // Immediate health check response for /healthz
-    if (url.pathname === "/healthz") {
-      res.writeHead(200, { 
-        "content-type": "text/plain; charset=utf-8",
-        "cache-control": "no-cache"
-      });
-      res.end("ok");
-      return;
-    }
 
     // Serve login.html for root path
     if (url.pathname === "/") {
@@ -647,6 +643,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`School Match running: http://localhost:${PORT}`);
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`School Match running: http://0.0.0.0:${PORT}`);
 });
