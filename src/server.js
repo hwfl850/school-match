@@ -259,7 +259,7 @@ function serveStatic(req, res) {
   res.writeHead(200, { 
     "content-type": type, 
     "content-length": data.length,
-    "cache-control": "public, max-age=3600"
+    "cache-control": "no-cache"
   });
   res.end(data);
   return true;
@@ -274,7 +274,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (rawUrl === "/" || rawUrl === "") {
-    const body = '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=/login.html"></head><body></body></html>';
+    const db = readDb();
+    const me = getAuthedUser(db, req);
+    let dest = "/login.html";
+    if (me) {
+      if (me.school && me.questionnaire?.completedAt) {
+        dest = "/reveal.html";
+      } else if (me.school) {
+        dest = "/questionnaire.html";
+      } else {
+        dest = "/school.html";
+      }
+    }
+    const body = `<!doctype html><html><head><meta http-equiv="refresh" content="0;url=${dest}"></head><body></body></html>`;
     res.writeHead(200, {
       "content-type": "text/html; charset=utf-8",
       "content-length": Buffer.byteLength(body),
@@ -309,7 +321,7 @@ const server = http.createServer(async (req, res) => {
         if (!SCHOOLS.includes(school)) return badRequest(res, "Pick a supported school");
         const age = calcAge(dob);
         if (age == null) return badRequest(res, "Enter a valid date of birth");
-        if (age < 14 || age > 19) return badRequest(res, "This prototype only allows ages 14–19");
+        if (age < 14 || age > 19) return badRequest(res, "Only ages 14–19 are allowed");
         if (db.users.some((u) => u.username === username)) return badRequest(res, "Username already taken");
         if (!phoneRaw) return badRequest(res, "Phone number is required");
         const phone = phoneRaw.replace(/[^\d+]/g, "");

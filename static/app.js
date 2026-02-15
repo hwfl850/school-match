@@ -200,6 +200,22 @@ function routeGuardHasSchool(meData) {
 }
 
 async function initLogin() {
+  try {
+    const meData = await api("/api/me", { method: "GET" });
+    if (meData?.user) {
+      const u = meData.user;
+      if (u.school && u.questionnaire?.completedAt) {
+        location.href = "/reveal.html";
+      } else if (u.school) {
+        location.href = "/questionnaire.html";
+      } else {
+        location.href = "/school.html";
+      }
+      return;
+    }
+  } catch {
+  }
+
   const schools = [
     "Catholic High School",
     "Pensacola High School",
@@ -336,11 +352,12 @@ async function initReveal() {
 
   function startNextDropCountdown(nextRevealAt) {
     if (nextDropInterval) clearInterval(nextDropInterval);
+    if (!nextDropBox) return;
     nextDropBox.style.display = "block";
-    nextDropDate.textContent = fmtDateTime(nextRevealAt) + " (Central)";
+    if (nextDropDate) nextDropDate.textContent = fmtDateTime(nextRevealAt) + " (Central)";
     const tick = () => {
       const left = timeLeftMs(nextRevealAt);
-      nextCountdown.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
+      if (nextCountdown) nextCountdown.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
       if (left <= 0) {
         clearInterval(nextDropInterval);
         refresh();
