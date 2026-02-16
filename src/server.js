@@ -505,7 +505,8 @@ const server = http.createServer(async (req, res) => {
             id: r.id,
             username: r.username,
             displayName: profile.displayName || r.username,
-            grade: profile.grade || ""
+            grade: profile.grade || "",
+            photo: profile.photoDataUrl || null
           };
         });
         return jsonRes(res, 200, { ok: true, school: me.school, users });

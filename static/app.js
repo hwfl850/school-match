@@ -704,7 +704,8 @@ async function initUsers() {
       .slice(0, 200)
       .map(
         (u) => `
-          <div class="trait">
+          <div class="trait" style="display:flex;align-items:center;gap:10px;">
+            ${u.photo ? `<img src="${escapeHtml(u.photo)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;" />` : `<div style="width:40px;height:40px;border-radius:50%;background:#333;flex-shrink:0;"></div>`}
             <div style="flex:1;">
               <b>${escapeHtml(u.username)}</b>
               <div class="muted small">${escapeHtml(u.displayName || "")}${u.grade ? ` · Grade ${escapeHtml(u.grade)}` : ""}</div>
