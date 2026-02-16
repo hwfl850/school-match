@@ -1,16 +1,15 @@
 import http from "node:http";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as db from "./db.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 5000);
 const ROOT_DIR = path.join(__dirname, "..");
-const DATA_DIR = path.join(ROOT_DIR, "storage");
-const DB_PATH = path.join(DATA_DIR, "db.json");
 const PUBLIC_DIR = path.join(ROOT_DIR, "static");
 
 const SCHOOLS = [
@@ -21,39 +20,7 @@ const SCHOOLS = [
   "Tate High School"
 ];
 
-function ensureDb() {
-  if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
-  if (!existsSync(DB_PATH)) {
-    writeFileSync(
-      DB_PATH,
-      JSON.stringify(
-        {
-          users: [],
-          sessions: [],
-          ships: [],
-          matches: [],
-          messages: [],
-          drops: []
-        },
-        null,
-        2
-      )
-    );
-  }
-}
-
-function readDb() {
-  ensureDb();
-  const db = JSON.parse(readFileSync(DB_PATH, "utf8"));
-  if (!db.drops) db.drops = [];
-  return db;
-}
-
-function writeDb(db) {
-  writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
-}
-
-function json(res, status, obj) {
+function jsonRes(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -63,11 +30,11 @@ function json(res, status, obj) {
 }
 
 function badRequest(res, message) {
-  json(res, 400, { error: message });
+  jsonRes(res, 400, { error: message });
 }
 
 function notFound(res) {
-  json(res, 404, { error: "Not found" });
+  jsonRes(res, 404, { error: "Not found" });
 }
 
 function parseCookies(req) {
@@ -104,10 +71,7 @@ async function readJsonBody(req) {
 }
 
 function normalizeUsername(u) {
-  return String(u || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, "");
+  return String(u || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
 }
 
 function calcAge(dobIso, now = new Date()) {
@@ -119,19 +83,28 @@ function calcAge(dobIso, now = new Date()) {
   return age;
 }
 
-function getAuthedUser(db, req) {
-  const cookies = parseCookies(req);
-  const token = cookies.sm_session;
-  if (!token) return null;
-  const session = db.sessions.find(
-    (s) => s.token === token && new Date(s.expiresAt) > new Date()
-  );
-  if (!session) return null;
-  return db.users.find((u) => u.id === session.userId) || null;
+function dbUserToApi(row) {
+  if (!row) return null;
+  const profile = typeof row.profile === "string" ? JSON.parse(row.profile) : (row.profile || {});
+  const contact = typeof row.contact === "string" ? JSON.parse(row.contact) : (row.contact || {});
+  const questionnaire = typeof row.questionnaire === "string" ? JSON.parse(row.questionnaire) : (row.questionnaire || null);
+  return {
+    id: row.id,
+    username: row.username,
+    passSalt: row.pass_salt,
+    passHash: row.pass_hash,
+    dob: row.dob,
+    school: row.school,
+    profile,
+    contact,
+    questionnaire,
+    createdAt: row.created_at
+  };
 }
 
 function safeUser(u) {
-  const { passSalt, passHash, ...rest } = u;
+  if (!u) return null;
+  const { passSalt, passHash, pass_salt, pass_hash, ...rest } = u;
   return rest;
 }
 
@@ -152,17 +125,13 @@ function formatLocalYMD(d) {
   return `${y}-${m}-${day}`;
 }
 
-// Pensacola is Central time; we run server with TZ=America/Chicago for correct local Date behavior.
 function getLastTuesday9pm(now = new Date()) {
   const d = new Date(now);
   const last = new Date(d);
   last.setHours(21, 0, 0, 0);
-
-  const day = d.getDay(); // 0 Sun..6 Sat
+  const day = d.getDay();
   const daysSinceTue = (day - 2 + 7) % 7;
   last.setDate(d.getDate() - daysSinceTue);
-
-  // If it's Tuesday but before 9pm, last drop was previous week.
   if (d.getTime() < last.getTime()) last.setDate(last.getDate() - 7);
   return last;
 }
@@ -179,9 +148,9 @@ function currentWeekKey(now = new Date()) {
 }
 
 function computeCompatibility(a, b) {
-  if (!a.questionnaire?.answers || !b.questionnaire?.answers) return 0;
-  const aAns = a.questionnaire.answers;
-  const bAns = b.questionnaire.answers;
+  const aAns = a.questionnaire?.answers;
+  const bAns = b.questionnaire?.answers;
+  if (!aAns || !bAns) return 0;
   const keys = [...new Set([...Object.keys(aAns), ...Object.keys(bAns)])];
   if (keys.length === 0) return 0;
   let total = 0;
@@ -194,18 +163,14 @@ function computeCompatibility(a, b) {
   return Math.round((total / keys.length) * 100);
 }
 
-function isDropReleased(db, weekKey) {
-  const drop = db.drops.find(d => d.weekKey === weekKey);
-  return drop?.released === true;
-}
-
-function generateMatchesForWeek(db, weekKey) {
-  const existing = db.matches.filter((m) => m.weekKey === weekKey);
+async function generateMatchesForWeek(weekKey) {
+  const existing = await db.getMatchesForWeek(weekKey);
   if (existing.length > 0) return false;
 
-  const schools = [...new Set(db.users.map((u) => u.school).filter(Boolean))];
+  const schools = await db.getAllSchools();
   for (const school of schools) {
-    const pool = db.users.filter((u) => u.school === school && u.questionnaire && u.questionnaire.gender);
+    const rawPool = await db.getSchoolUsersWithQuestionnaire(school);
+    const pool = rawPool.map(dbUserToApi).filter(u => u.questionnaire?.gender);
     const used = new Set();
     const pairs = [];
     for (let i = 0; i < pool.length; i++) {
@@ -230,7 +195,7 @@ function generateMatchesForWeek(db, weekKey) {
       }
     }
     for (const p of pairs) {
-      db.matches.push({
+      await db.insertMatch({
         id: newId("m_"),
         weekKey,
         school,
@@ -267,13 +232,21 @@ function serveStatic(req, res) {
   };
   const type = typeMap[ext] || "application/octet-stream";
   const data = readFileSync(filePath);
-  res.writeHead(200, { 
-    "content-type": type, 
+  res.writeHead(200, {
+    "content-type": type,
     "content-length": data.length,
     "cache-control": "no-cache"
   });
   res.end(data);
   return true;
+}
+
+async function getAuthedUser(req) {
+  const cookies = parseCookies(req);
+  const token = cookies.sm_session;
+  if (!token) return null;
+  const row = await db.getUserByToken(token);
+  return row ? dbUserToApi(row) : null;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -285,8 +258,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (rawUrl === "/" || rawUrl === "") {
-    const db = readDb();
-    const me = getAuthedUser(db, req);
+    const me = await getAuthedUser(req);
     let dest = "/login.html";
     if (me) {
       if (me.school && me.questionnaire?.completedAt) {
@@ -310,12 +282,9 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    // Static serving for GET requests only
     if (req.method === "GET" && serveStatic(req, res)) return;
 
-    // API
     if (url.pathname.startsWith("/api/")) {
-      const db = readDb();
 
       if (req.method === "POST" && url.pathname === "/api/register") {
         const body = await readJsonBody(req);
@@ -332,8 +301,9 @@ const server = http.createServer(async (req, res) => {
         if (!SCHOOLS.includes(school)) return badRequest(res, "Pick a supported school");
         const age = calcAge(dob);
         if (age == null) return badRequest(res, "Enter a valid date of birth");
-        if (age < 14 || age > 19) return badRequest(res, "Only ages 14–19 are allowed");
-        if (db.users.some((u) => u.username === username)) return badRequest(res, "Username already taken");
+        if (age < 14 || age > 19) return badRequest(res, "Only ages 14-19 are allowed");
+        const existingUser = await db.getUserByUsername(username);
+        if (existingUser) return badRequest(res, "Username already taken");
         if (!phoneRaw) return badRequest(res, "Phone number is required");
         const phone = phoneRaw.replace(/[^\d+]/g, "");
         if (phone.length < 10 || phone.length > 16) return badRequest(res, "Enter a valid phone number");
@@ -357,18 +327,12 @@ const server = http.createServer(async (req, res) => {
           questionnaire: null,
           createdAt: new Date().toISOString()
         };
-        db.users.push(user);
+        await db.createUser(user);
 
         const token = newId("s_");
-        db.sessions.push({
-          token,
-          userId: user.id,
-          createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString()
-        });
-        writeDb(db);
+        await db.createSession(token, user.id, new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString());
         setCookie(res, "sm_session", token, { maxAge: 60 * 60 * 24 * 30 });
-        return json(res, 200, { ok: true, user: safeUser(user) });
+        return jsonRes(res, 200, { ok: true, user: safeUser(user) });
       }
 
       if (req.method === "POST" && url.pathname === "/api/login") {
@@ -376,8 +340,9 @@ const server = http.createServer(async (req, res) => {
         if (!body) return badRequest(res, "Invalid JSON");
         const username = normalizeUsername(body.username);
         const password = String(body.password || "");
-        const user = db.users.find((u) => u.username === username);
-        if (!user) return badRequest(res, "Invalid username or password");
+        const row = await db.getUserByUsername(username);
+        if (!row) return badRequest(res, "Invalid username or password");
+        const user = dbUserToApi(row);
 
         const got = Buffer.from(hashPassword(password, user.passSalt), "hex");
         const expected = Buffer.from(user.passHash, "hex");
@@ -386,37 +351,30 @@ const server = http.createServer(async (req, res) => {
         }
 
         const token = newId("s_");
-        db.sessions.push({
-          token,
-          userId: user.id,
-          createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString()
-        });
-        writeDb(db);
+        await db.createSession(token, user.id, new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString());
         setCookie(res, "sm_session", token, { maxAge: 60 * 60 * 24 * 30 });
-        return json(res, 200, { ok: true, user: safeUser(user) });
+        return jsonRes(res, 200, { ok: true, user: safeUser(user) });
       }
 
       if (req.method === "POST" && url.pathname === "/api/logout") {
         const cookies = parseCookies(req);
         const token = cookies.sm_session;
         if (token) {
-          db.sessions = db.sessions.filter((s) => s.token !== token);
-          writeDb(db);
+          await db.deleteSession(token);
         }
         setCookie(res, "sm_session", "", { maxAge: 0 });
-        return json(res, 200, { ok: true });
+        return jsonRes(res, 200, { ok: true });
       }
 
-      const me = getAuthedUser(db, req);
-      if (!me) return json(res, 401, { error: "Not logged in" });
+      const me = await getAuthedUser(req);
+      if (!me) return jsonRes(res, 401, { error: "Not logged in" });
 
       if (req.method === "GET" && url.pathname === "/api/me") {
         const now = new Date();
         const weekKey = currentWeekKey(now);
         const revealAt = getLastTuesday9pm(now).toISOString();
         const nextRevealAt = getNextTuesday9pm(now).toISOString();
-        return json(res, 200, {
+        return jsonRes(res, 200, {
           ok: true,
           user: safeUser(me),
           weekKey,
@@ -429,28 +387,30 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "POST" && url.pathname === "/api/profile") {
         const body = await readJsonBody(req);
         if (!body) return badRequest(res, "Invalid JSON");
-        me.profile = me.profile || {};
-        me.profile.displayName = String(body.displayName || me.profile.displayName || me.username).slice(0, 40);
-        me.profile.bio = String(body.bio || "").slice(0, 240);
-        me.profile.grade = String(body.grade || "").slice(0, 20);
-        me.profile.interests = String(body.interests || "").slice(0, 120);
+        const profile = me.profile || {};
+        profile.displayName = String(body.displayName || profile.displayName || me.username).slice(0, 40);
+        profile.bio = String(body.bio || "").slice(0, 240);
+        profile.grade = String(body.grade || "").slice(0, 20);
+        profile.interests = String(body.interests || "").slice(0, 120);
         if (body.photoDataUrl) {
           const photoDataUrl = String(body.photoDataUrl || "");
           if (!photoDataUrl.startsWith("data:image/")) return badRequest(res, "Invalid photo");
           if (photoDataUrl.length > 5_500_000) return badRequest(res, "Photo too large (max 4 MB)");
           if (!/^data:image\/(png|jpeg|webp);base64,/.test(photoDataUrl)) return badRequest(res, "Photo must be PNG, JPEG, or WebP");
-          me.profile.photoDataUrl = photoDataUrl;
+          profile.photoDataUrl = photoDataUrl;
         }
+        const contact = me.contact || {};
         if (body.phone != null) {
           const phoneRaw = String(body.phone || "").trim();
           if (!phoneRaw) return badRequest(res, "Phone number is required");
           const phone = phoneRaw.replace(/[^\d+]/g, "");
           if (phone.length < 10 || phone.length > 16) return badRequest(res, "Enter a valid phone number");
-          me.contact = me.contact || {};
-          me.contact.phone = phone;
+          contact.phone = phone;
         }
-        writeDb(db);
-        return json(res, 200, { ok: true, user: safeUser(me) });
+        await db.updateUser(me.id, { profile, contact });
+        me.profile = profile;
+        me.contact = contact;
+        return jsonRes(res, 200, { ok: true, user: safeUser(me) });
       }
 
       if (req.method === "POST" && url.pathname === "/api/school") {
@@ -458,13 +418,13 @@ const server = http.createServer(async (req, res) => {
         if (!body) return badRequest(res, "Invalid JSON");
         const school = String(body.school || "");
         if (!SCHOOLS.includes(school)) return badRequest(res, "Pick a supported school");
+        await db.updateUser(me.id, { school });
         me.school = school;
-        writeDb(db);
-        return json(res, 200, { ok: true, user: safeUser(me) });
+        return jsonRes(res, 200, { ok: true, user: safeUser(me) });
       }
 
       if (req.method === "GET" && url.pathname === "/api/questionnaire") {
-        return json(res, 200, { ok: true, questionnaire: me.questionnaire || null });
+        return jsonRes(res, 200, { ok: true, questionnaire: me.questionnaire || null });
       }
 
       if (req.method === "POST" && url.pathname === "/api/questionnaire") {
@@ -479,9 +439,9 @@ const server = http.createServer(async (req, res) => {
           if (!Number.isFinite(n)) continue;
           cleaned[k] = Math.max(1, Math.min(5, Math.round(n)));
         }
-        me.questionnaire = { answers: cleaned, gender, completedAt: new Date().toISOString() };
-        writeDb(db);
-        return json(res, 200, { ok: true, questionnaire: me.questionnaire });
+        const questionnaire = { answers: cleaned, gender, completedAt: new Date().toISOString() };
+        await db.updateUser(me.id, { questionnaire });
+        return jsonRes(res, 200, { ok: true, questionnaire });
       }
 
       if (req.method === "POST" && url.pathname === "/api/ship") {
@@ -492,26 +452,20 @@ const server = http.createServer(async (req, res) => {
 
         const aUsername = body.aUsername != null ? normalizeUsername(body.aUsername) : null;
         const bUsername = body.bUsername != null ? normalizeUsername(body.bUsername) : null;
-
-        let aUser = null;
-        let bUser = null;
         if (!(aUsername && bUsername)) return badRequest(res, "Provide aUsername and bUsername");
-        aUser = db.users.find((u) => u.username === aUsername) || null;
-        bUser = db.users.find((u) => u.username === bUsername) || null;
 
-        if (!aUser || !bUser) return badRequest(res, "User not found");
+        const aRow = await db.getUserByUsername(aUsername);
+        const bRow = await db.getUserByUsername(bUsername);
+        if (!aRow || !bRow) return badRequest(res, "User not found");
+        const aUser = dbUserToApi(aRow);
+        const bUser = dbUserToApi(bRow);
         if (aUser.id === bUser.id) return badRequest(res, "Pick two different users");
         if (!aUser.school || aUser.school !== bUser.school) return badRequest(res, "Users must be in the same school pool");
 
-        const exists = db.ships.some(
-          (s) =>
-            s.weekKey === weekKey &&
-            s.fromUserId === fromUserId &&
-            ((s.aUserId === aUser.id && s.bUserId === bUser.id) || (s.aUserId === bUser.id && s.bUserId === aUser.id))
-        );
-        if (exists) return json(res, 200, { ok: true, already: true });
+        const exists = await db.shipExists(weekKey, fromUserId, aUser.id, bUser.id);
+        if (exists) return jsonRes(res, 200, { ok: true, already: true });
 
-        db.ships.push({
+        await db.createShip({
           id: newId("sh_"),
           weekKey,
           fromUserId,
@@ -519,48 +473,36 @@ const server = http.createServer(async (req, res) => {
           bUserId: bUser.id,
           createdAt: new Date().toISOString()
         });
-        writeDb(db);
-        return json(res, 200, { ok: true });
+        return jsonRes(res, 200, { ok: true });
       }
 
       if (req.method === "GET" && url.pathname === "/api/users/search") {
         const qRaw = url.searchParams.get("q") || "";
         const q = normalizeUsername(qRaw);
         if (!me.school) return badRequest(res, "Missing school");
-        if (!q) return json(res, 200, { ok: true, users: [] });
+        if (!q) return jsonRes(res, 200, { ok: true, users: [] });
 
-        const candidates = db.users
-          .filter((u) => u.school === me.school)
-          .map((u) => ({ id: u.id, username: u.username, displayName: u.profile?.displayName || u.username }));
-
-        const scored = [];
-        for (const u of candidates) {
-          if (!u.username.includes(q)) continue;
-          const starts = u.username.startsWith(q) ? 1 : 0;
-          const pos = u.username.indexOf(q);
-          const score = starts * 100 - pos;
-          scored.push({ ...u, score });
-        }
-        scored.sort((a, b) => b.score - a.score);
-        return json(res, 200, {
-          ok: true,
-          users: scored.slice(0, 12).map(({ id, username, displayName }) => ({ id, username, displayName }))
+        const rows = await db.searchUsers(me.school, q);
+        const users = rows.map(r => {
+          const profile = typeof r.profile === "string" ? JSON.parse(r.profile) : (r.profile || {});
+          return { id: r.id, username: r.username, displayName: profile.displayName || r.username };
         });
+        return jsonRes(res, 200, { ok: true, users });
       }
 
       if (req.method === "GET" && url.pathname === "/api/users") {
         if (!me.school) return badRequest(res, "Missing school");
-        const users = db.users
-          .filter((u) => u.school === me.school)
-          .map((u) => ({
-            id: u.id,
-            username: u.username,
-            displayName: u.profile?.displayName || u.username,
-            grade: u.profile?.grade || ""
-          }))
-          .sort((a, b) => a.username.localeCompare(b.username))
-          .slice(0, 500);
-        return json(res, 200, { ok: true, school: me.school, users });
+        const rows = await db.getSchoolUserList(me.school);
+        const users = rows.map(r => {
+          const profile = typeof r.profile === "string" ? JSON.parse(r.profile) : (r.profile || {});
+          return {
+            id: r.id,
+            username: r.username,
+            displayName: profile.displayName || r.username,
+            grade: profile.grade || ""
+          };
+        });
+        return jsonRes(res, 200, { ok: true, school: me.school, users });
       }
 
       if (req.method === "GET" && url.pathname === "/api/ships/public") {
@@ -569,122 +511,108 @@ const server = http.createServer(async (req, res) => {
         const school = me.school;
         if (!school) return badRequest(res, "Missing school");
 
-        const inSchool = new Set(db.users.filter((u) => u.school === school).map((u) => u.id));
-        const counts = new Map(); // pairKey -> { aUserId, bUserId, votes }
+        const schoolUsers = await db.getSchoolUsers(school);
+        const schoolUserIds = schoolUsers.map(u => u.id);
+        const shipPairs = await db.getPublicShips(weekKey, schoolUserIds);
 
-        for (const s of db.ships) {
-          if (s.weekKey !== weekKey) continue;
-          if (!inSchool.has(s.aUserId) || !inSchool.has(s.bUserId)) continue;
-          const a = s.aUserId < s.bUserId ? s.aUserId : s.bUserId;
-          const b = s.aUserId < s.bUserId ? s.bUserId : s.aUserId;
-          const key = `${a}|${b}`;
-          const cur = counts.get(key) || { aUserId: a, bUserId: b, votes: 0 };
-          cur.votes += 1;
-          counts.set(key, cur);
+        const pairs = [];
+        for (const p of shipPairs) {
+          const au = schoolUsers.find(u => u.id === p.aUserId);
+          const bu = schoolUsers.find(u => u.id === p.bUserId);
+          const aProfile = typeof au?.profile === "string" ? JSON.parse(au.profile) : (au?.profile || {});
+          const bProfile = typeof bu?.profile === "string" ? JSON.parse(bu.profile) : (bu?.profile || {});
+          pairs.push({
+            aUserId: p.aUserId,
+            bUserId: p.bUserId,
+            aDisplay: aProfile.displayName || au?.username || "unknown",
+            bDisplay: bProfile.displayName || bu?.username || "unknown",
+            votes: p.votes
+          });
         }
 
-        const pairs = Array.from(counts.values())
-          .sort((x, y) => y.votes - x.votes)
-          .slice(0, 50)
-          .map((p) => {
-            const au = db.users.find((u) => u.id === p.aUserId);
-            const bu = db.users.find((u) => u.id === p.bUserId);
-            const aDisplay = au?.profile?.displayName || au?.username || "unknown";
-            const bDisplay = bu?.profile?.displayName || bu?.username || "unknown";
-            return {
-              aUserId: p.aUserId,
-              bUserId: p.bUserId,
-              aDisplay,
-              bDisplay,
-              votes: p.votes
-            };
-          });
-
-        return json(res, 200, { ok: true, weekKey, school, pairs });
+        return jsonRes(res, 200, { ok: true, weekKey, school, pairs });
       }
 
       if (req.method === "GET" && url.pathname === "/api/admin/preview") {
-        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
-        const matches = db.matches.filter(m => m.weekKey === weekKey);
-        const released = isDropReleased(db, weekKey);
-        return json(res, 200, { ok: true, matches, weekKey, released });
+        const matches = await db.getMatchesForWeek(weekKey);
+        const released = await db.isDropReleased(weekKey);
+        const apiMatches = matches.map(m => ({
+          id: m.id,
+          weekKey: m.week_key,
+          school: m.school,
+          aUserId: m.a_user_id,
+          bUserId: m.b_user_id,
+          score: m.score
+        }));
+        return jsonRes(res, 200, { ok: true, matches: apiMatches, weekKey, released });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/generate") {
-        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
-        const changed = generateMatchesForWeek(db, weekKey);
-        if (changed) writeDb(db);
-        return json(res, 200, { ok: true, changed });
+        const changed = await generateMatchesForWeek(weekKey);
+        return jsonRes(res, 200, { ok: true, changed });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/clear") {
-        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
-        db.matches = db.matches.filter(m => m.weekKey !== weekKey);
-        db.drops = db.drops.filter(d => d.weekKey !== weekKey);
-        writeDb(db);
-        return json(res, 200, { ok: true });
+        await db.deleteMatchesForWeek(weekKey);
+        await db.deleteDrop(weekKey);
+        return jsonRes(res, 200, { ok: true });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/release") {
-        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
-        const existingMatches = db.matches.filter(m => m.weekKey === weekKey);
+        const existingMatches = await db.getMatchesForWeek(weekKey);
         if (existingMatches.length === 0) return badRequest(res, "Generate matches first before releasing the drop");
-        let drop = db.drops.find(d => d.weekKey === weekKey);
-        if (!drop) {
-          drop = { weekKey, released: false, releasedAt: null };
-          db.drops.push(drop);
-        }
-        drop.released = true;
-        drop.releasedAt = new Date().toISOString();
-        writeDb(db);
-        return json(res, 200, { ok: true, drop });
+        await db.releaseDrop(weekKey);
+        return jsonRes(res, 200, { ok: true });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/unrelease") {
-        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
-        let drop = db.drops.find(d => d.weekKey === weekKey);
-        if (drop) {
-          drop.released = false;
-          drop.releasedAt = null;
-        }
-        writeDb(db);
-        return json(res, 200, { ok: true });
+        await db.unreleaseDrop(weekKey);
+        return jsonRes(res, 200, { ok: true });
       }
 
       if (req.method === "GET" && url.pathname === "/api/school-matches") {
         if (!me.school) return badRequest(res, "Missing school");
         const now = new Date();
         const weekKey = currentWeekKey(now);
-        if (!isDropReleased(db, weekKey)) {
-          return json(res, 200, { ok: true, status: "locked" });
+        const released = await db.isDropReleased(weekKey);
+        if (!released) {
+          return jsonRes(res, 200, { ok: true, status: "locked" });
         }
-        const matches = db.matches.filter(m => m.weekKey === weekKey && m.school === me.school);
-        const results = matches.map(m => {
-          const uA = db.users.find(u => u.id === m.aUserId);
-          const uB = db.users.find(u => u.id === m.bUserId);
-          return {
+        const matches = await db.getMatchesForWeekAndSchool(weekKey, me.school);
+        const results = [];
+        for (const m of matches) {
+          const uARow = await db.getUserById(m.a_user_id);
+          const uBRow = await db.getUserById(m.b_user_id);
+          const uA = dbUserToApi(uARow);
+          const uB = dbUserToApi(uBRow);
+          results.push({
             id: m.id,
             score: m.score,
             userA: { id: uA.id, username: uA.username, displayName: uA.profile?.displayName || uA.username, photo: uA.profile?.photoDataUrl },
             userB: { id: uB.id, username: uB.username, displayName: uB.profile?.displayName || uB.username, photo: uB.profile?.photoDataUrl }
-          };
-        });
-        return json(res, 200, { ok: true, status: "revealed", matches: results, weekKey });
+          });
+        }
+        return jsonRes(res, 200, { ok: true, status: "revealed", matches: results, weekKey });
       }
 
       if (req.method === "GET" && url.pathname === "/api/match") {
         const now = new Date();
         const weekKey = currentWeekKey(now);
-
         const nextRevealAt = getNextTuesday9pm(now).toISOString();
+        const released = await db.isDropReleased(weekKey);
 
-        if (!isDropReleased(db, weekKey)) {
-          return json(res, 200, {
+        if (!released) {
+          return jsonRes(res, 200, {
             ok: true,
             status: "locked",
             weekKey,
@@ -692,12 +620,10 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        const matchRecord = db.matches.find(
-          (m) => m.weekKey === weekKey && (m.aUserId === me.id || m.bUserId === me.id)
-        );
+        const matchRecord = await db.getUserMatch(weekKey, me.id);
 
         if (!matchRecord) {
-          return json(res, 200, {
+          return jsonRes(res, 200, {
             ok: true,
             status: "none",
             weekKey,
@@ -705,9 +631,10 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        const otherUserId = matchRecord.aUserId === me.id ? matchRecord.bUserId : matchRecord.aUserId;
-        const other = db.users.find((u) => u.id === otherUserId) || null;
-        return json(res, 200, {
+        const otherUserId = matchRecord.a_user_id === me.id ? matchRecord.b_user_id : matchRecord.a_user_id;
+        const otherRow = await db.getUserById(otherUserId);
+        const other = dbUserToApi(otherRow);
+        return jsonRes(res, 200, {
           ok: true,
           status: "ready",
           weekKey,
@@ -716,7 +643,7 @@ const server = http.createServer(async (req, res) => {
             user: safeUser(other),
             phone: other?.contact?.phone || null,
             score: matchRecord.score,
-            sharedTraits: matchRecord.sharedTraits || []
+            sharedTraits: []
           }
         });
       }
@@ -729,42 +656,42 @@ const server = http.createServer(async (req, res) => {
         if (!toUserId) return badRequest(res, "Missing toUserId");
         if (!text) return badRequest(res, "Message cannot be empty");
         if (text.length > 600) return badRequest(res, "Message too long");
-        const other = db.users.find((u) => u.id === toUserId);
-        if (!other) return badRequest(res, "User not found");
+        const otherRow = await db.getUserById(toUserId);
+        if (!otherRow) return badRequest(res, "User not found");
+        const other = dbUserToApi(otherRow);
         if (!me.school || me.school !== other.school) return badRequest(res, "Users must be in the same school pool");
 
-        db.messages.push({
+        await db.createMessage({
           id: newId("msg_"),
           fromUserId: me.id,
           toUserId,
           text,
           createdAt: new Date().toISOString()
         });
-        writeDb(db);
-        return json(res, 200, { ok: true });
+        return jsonRes(res, 200, { ok: true });
       }
 
       if (req.method === "GET" && url.pathname === "/api/messages/thread") {
         const withUserId = url.searchParams.get("withUserId") || "";
-        const other = db.users.find((u) => u.id === withUserId);
-        if (!other) return badRequest(res, "User not found");
+        const otherRow = await db.getUserById(withUserId);
+        if (!otherRow) return badRequest(res, "User not found");
+        const other = dbUserToApi(otherRow);
         if (!me.school || me.school !== other.school) return badRequest(res, "Users must be in the same school pool");
 
-        const thread = db.messages
-          .filter(
-            (m) =>
-              (m.fromUserId === me.id && m.toUserId === withUserId) ||
-              (m.fromUserId === withUserId && m.toUserId === me.id)
-          )
-          .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
-          .slice(-80);
-        return json(res, 200, { ok: true, withUser: safeUser(other), messages: thread });
+        const thread = await db.getThread(me.id, withUserId);
+        const messages = thread.map(m => ({
+          id: m.id,
+          fromUserId: m.from_user_id,
+          toUserId: m.to_user_id,
+          text: m.text,
+          createdAt: m.created_at
+        }));
+        return jsonRes(res, 200, { ok: true, withUser: safeUser(other), messages });
       }
 
       return notFound(res);
     }
 
-    // Static
     if (req.method === "GET" && serveStatic(req, res)) return;
 
     return notFound(res);

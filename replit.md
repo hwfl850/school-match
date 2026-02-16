@@ -29,10 +29,11 @@ Preferred communication style: Simple, everyday language.
 - **API communication:** JSON REST endpoints under `/api/` path, using `fetch()` with credentials
 
 ### Data Storage
-- **Persistence:** Single JSON file at `data/db.json` — no database
-- **Schema collections:** `users`, `sessions`, `ships`, `matches`, `messages`
-- **Read/write pattern:** Synchronous `readFileSync`/`writeFileSync` on every operation (acceptable for prototype, not production-ready)
-- **Data directory:** Auto-created on first run via `ensureDb()`
+- **Persistence:** PostgreSQL database (Replit built-in, Neon-backed)
+- **Schema tables:** `users`, `sessions`, `ships`, `matches`, `messages`, `drops`
+- **Connection:** pg Pool via DATABASE_URL environment variable
+- **DB module:** `src/db.js` — exports query helper functions for all data operations
+- **Profile/contact/questionnaire:** Stored as JSONB columns on the users table
 
 ### Authentication & Sessions
 - **Registration:** Username/password with DOB-based age verification (ages 13–19 only)
@@ -51,11 +52,9 @@ Preferred communication style: Simple, everyday language.
 1. **Weekly drops instead of continuous browsing** — Creates anticipation and reduces addictive swiping patterns. The tradeoff is lower engagement frequency but potentially deeper connections.
 2. **School-separated pools** — Keeps matching relevant to real-life social circles. Limits pool size but increases likelihood users actually know or can meet their match.
 3. **No framework/no build step** — Fastest possible iteration for a prototype. Easy to understand and modify. Would need to be rebuilt for production scale.
-4. **JSON file storage** — Zero setup required, perfect for prototyping. Cannot handle concurrent writes safely or scale beyond a single server.
+4. **PostgreSQL storage** — Data persists across deployments via Replit's built-in PostgreSQL (Neon-backed). Profile/contact/questionnaire stored as JSONB.
 
 ## External Dependencies
 
-- **None.** The project has zero npm dependencies — it uses only Node.js built-in modules (`node:http`, `node:fs`, `node:crypto`, `node:path`, `node:url`). The `package-lock.json` confirms an empty dependency tree.
-- **No database** — uses filesystem JSON storage
-- **No external APIs or services** — fully self-contained
-- If scaling this project, consider adding: a proper database (PostgreSQL with Drizzle ORM would fit well), Express or similar HTTP framework, and a scheduled task runner (cron or similar) for weekly match generation.
+- **pg** — PostgreSQL client library for Node.js
+- **No external APIs or services** — fully self-contained aside from the built-in Replit PostgreSQL database

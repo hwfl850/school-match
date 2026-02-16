@@ -7,6 +7,8 @@
     "dev": "TZ=America/Chicago node --watch src/server.js",
     "start": "TZ=America/Chicago node src/server.js",
     "generate": "TZ=America/Chicago node src/tasks/generate-weekly-matches.js"
+  },
+  "dependencies": {
+    "pg": "^8.18.0"
   }
 }
-
