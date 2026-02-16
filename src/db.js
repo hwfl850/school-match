@@ -119,6 +119,10 @@ export async function getUserMatch(weekKey, userId) {
   return res.rows[0] || null;
 }
 
+export async function deleteMatch(matchId) {
+  await query(`DELETE FROM matches WHERE id = $1`, [matchId]);
+}
+
 export async function insertMatch(match) {
   await query(
     `INSERT INTO matches (id, week_key, school, a_user_id, b_user_id, score, created_at)

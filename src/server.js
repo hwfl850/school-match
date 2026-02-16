@@ -544,14 +544,21 @@ const server = http.createServer(async (req, res) => {
         const weekKey = currentWeekKey(new Date());
         const matches = await db.getMatchesForWeek(weekKey);
         const released = await db.isDropReleased(weekKey);
-        const apiMatches = matches.map(m => ({
-          id: m.id,
-          weekKey: m.week_key,
-          school: m.school,
-          aUserId: m.a_user_id,
-          bUserId: m.b_user_id,
-          score: m.score
-        }));
+        const apiMatches = [];
+        for (const m of matches) {
+          const aRow = await db.getUserById(m.a_user_id);
+          const bRow = await db.getUserById(m.b_user_id);
+          const aUser = dbUserToApi(aRow);
+          const bUser = dbUserToApi(bRow);
+          apiMatches.push({
+            id: m.id,
+            weekKey: m.week_key,
+            school: m.school,
+            score: m.score,
+            userA: { id: aUser.id, username: aUser.username, displayName: aUser.profile?.displayName || aUser.username, photo: aUser.profile?.photoDataUrl },
+            userB: { id: bUser.id, username: bUser.username, displayName: bUser.profile?.displayName || bUser.username, photo: bUser.profile?.photoDataUrl }
+          });
+        }
         return jsonRes(res, 200, { ok: true, matches: apiMatches, weekKey, released });
       }
 
@@ -560,6 +567,14 @@ const server = http.createServer(async (req, res) => {
         const weekKey = currentWeekKey(new Date());
         const changed = await generateMatchesForWeek(weekKey);
         return jsonRes(res, 200, { ok: true, changed });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/delete-match") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const body = await readJsonBody(req);
+        if (!body || !body.matchId) return badRequest(res, "Missing matchId");
+        await db.deleteMatch(body.matchId);
+        return jsonRes(res, 200, { ok: true });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/clear") {

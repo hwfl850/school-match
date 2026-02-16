@@ -842,7 +842,7 @@ async function initAdmin() {
   async function refresh() {
     try {
       const data = await api("/api/admin/preview");
-      adminStatus.textContent = `Current Week: ${data.weekKey} · Matches: ${data.matches.length}`;
+      adminStatus.textContent = `Current Week: ${data.weekKey} · ${data.matches.length} match${data.matches.length !== 1 ? "es" : ""}`;
       releaseStatus.textContent = data.released
         ? "Drop is LIVE — users can see their matches now."
         : "Drop is NOT released — users cannot see matches yet.";
@@ -850,20 +850,52 @@ async function initAdmin() {
       if (data.matches.length === 0) {
         previewArea.innerHTML = `<div class="muted">No matches generated yet for this week.</div>`;
       } else {
-        previewArea.innerHTML = data.matches.map(m => `
-          <div class="trait">
-            <div style="flex:1;">
-              <b>Match ${m.id}</b>
-              <div class="muted small">${m.school} · Score: ${m.score}</div>
-              <div class="muted small">User IDs: ${m.aUserId} + ${m.bUserId}</div>
-            </div>
-          </div>
-        `).join("");
+        const schools = [...new Set(data.matches.map(m => m.school))];
+        let html = "";
+        for (const school of schools) {
+          const schoolMatches = data.matches.filter(m => m.school === school);
+          html += `<div class="match-count">${escapeHtml(school)} — ${schoolMatches.length} match${schoolMatches.length !== 1 ? "es" : ""}</div>`;
+          for (const m of schoolMatches) {
+            const aPhoto = m.userA.photo ? `<img class="avatar" src="${escapeHtml(m.userA.photo)}" alt="" />` : `<div class="avatar"></div>`;
+            const bPhoto = m.userB.photo ? `<img class="avatar" src="${escapeHtml(m.userB.photo)}" alt="" />` : `<div class="avatar"></div>`;
+            html += `
+              <div class="admin-match" data-match-id="${escapeHtml(m.id)}">
+                <div class="pair">
+                  <div class="person">
+                    ${aPhoto}
+                    <div>
+                      <div class="name">${escapeHtml(m.userA.displayName)}</div>
+                      <div class="uname">@${escapeHtml(m.userA.username)}</div>
+                    </div>
+                  </div>
+                  <div class="plus">+</div>
+                  <div class="person">
+                    ${bPhoto}
+                    <div>
+                      <div class="name">${escapeHtml(m.userB.displayName)}</div>
+                      <div class="uname">@${escapeHtml(m.userB.username)}</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="score-badge">${m.score}%</div>
+                <button class="remove-btn" onclick="removeMatch('${escapeHtml(m.id)}')">Remove</button>
+              </div>`;
+          }
+        }
+        previewArea.innerHTML = html;
       }
     } catch (err) {
       adminStatus.textContent = "Error: " + err.message;
     }
   }
+
+  window.removeMatch = async (matchId) => {
+    if (!confirm("Remove this match? The two users will be unmatched for this week.")) return;
+    try {
+      await api("/api/admin/delete-match", { method: "POST", body: JSON.stringify({ matchId }) });
+      refresh();
+    } catch (err) { alert(err.message); }
+  };
 
   $("#generateBtn").onclick = async () => {
     try {
