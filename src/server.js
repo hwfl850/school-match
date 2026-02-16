@@ -681,11 +681,14 @@ const server = http.createServer(async (req, res) => {
         const now = new Date();
         const weekKey = currentWeekKey(now);
 
+        const nextRevealAt = getNextTuesday9pm(now).toISOString();
+
         if (!isDropReleased(db, weekKey)) {
           return json(res, 200, {
             ok: true,
             status: "locked",
-            weekKey
+            weekKey,
+            nextRevealAt
           });
         }
 
@@ -697,7 +700,8 @@ const server = http.createServer(async (req, res) => {
           return json(res, 200, {
             ok: true,
             status: "none",
-            weekKey
+            weekKey,
+            nextRevealAt
           });
         }
 
@@ -707,6 +711,7 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           status: "ready",
           weekKey,
+          nextRevealAt,
           match: {
             user: safeUser(other),
             phone: other?.contact?.phone || null,

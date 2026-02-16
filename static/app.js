@@ -423,13 +423,28 @@ async function initReveal() {
   const shipPublic = $("#shipPublic");
   const shipSuggestA = $("#shipSuggestA");
   const shipSuggestB = $("#shipSuggestB");
+  let countdownInterval = null;
+
+  function startCountdown(targetIso) {
+    if (countdownInterval) clearInterval(countdownInterval);
+    if (countdownDate) countdownDate.textContent = fmtDateTime(targetIso) + " (Central)";
+    const tick = () => {
+      const left = timeLeftMs(targetIso);
+      if (countdownEl) countdownEl.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
+      if (left <= 0) {
+        clearInterval(countdownInterval);
+        refresh();
+      }
+    };
+    tick();
+    countdownInterval = setInterval(tick, 1000);
+  }
 
   async function refresh() {
     const m = await api("/api/match", { method: "GET" });
-    if (countdownEl) countdownEl.textContent = "";
-    if (countdownDate) countdownDate.textContent = "";
+    if (m.nextRevealAt) startCountdown(m.nextRevealAt);
     status.textContent = m.status === "locked"
-      ? "Waiting for the admin to send out this week's drop..."
+      ? "Matches haven't dropped yet"
       : "This week's drop is live!";
 
     if (m.status === "locked") {
