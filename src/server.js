@@ -12,6 +12,8 @@ const PORT = Number(process.env.PORT || 5000);
 const ROOT_DIR = path.join(__dirname, "..");
 const PUBLIC_DIR = path.join(ROOT_DIR, "static");
 
+const ADMIN_USERNAMES = ["admin", "hwhite"];
+
 const SCHOOLS = [
   "Catholic High School",
   "Pensacola High School",
@@ -535,7 +537,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "GET" && url.pathname === "/api/admin/preview") {
-        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const matches = await db.getMatchesForWeek(weekKey);
         const released = await db.isDropReleased(weekKey);
@@ -551,14 +553,14 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/generate") {
-        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const changed = await generateMatchesForWeek(weekKey);
         return jsonRes(res, 200, { ok: true, changed });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/clear") {
-        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         await db.deleteMatchesForWeek(weekKey);
         await db.deleteDrop(weekKey);
@@ -566,7 +568,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/release") {
-        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const existingMatches = await db.getMatchesForWeek(weekKey);
         if (existingMatches.length === 0) return badRequest(res, "Generate matches first before releasing the drop");
@@ -575,7 +577,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/unrelease") {
-        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         await db.unreleaseDrop(weekKey);
         return jsonRes(res, 200, { ok: true });
