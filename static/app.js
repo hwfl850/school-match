@@ -276,11 +276,43 @@ async function initLogin() {
 }
 
 function fileToDataUrl(file) {
+  const MAX_FILE_SIZE = 4_000_000;
+  if (file.size > MAX_FILE_SIZE) {
+    return Promise.reject(new Error("Photo must be under 4 MB."));
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Could not read photo"));
-    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      compressImage(dataUrl, 600, 0.7)
+        .then(resolve)
+        .catch(() => resolve(dataUrl));
+    };
     reader.readAsDataURL(file);
+  });
+}
+
+function compressImage(dataUrl, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL("image/jpeg", quality);
+      resolve(compressed);
+    };
+    img.onerror = () => reject(new Error("Could not load image"));
+    img.src = dataUrl;
   });
 }
 

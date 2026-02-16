@@ -327,7 +327,7 @@ const server = http.createServer(async (req, res) => {
         const phone = phoneRaw.replace(/[^\d+]/g, "");
         if (phone.length < 10 || phone.length > 16) return badRequest(res, "Enter a valid phone number");
         if (!photoDataUrl.startsWith("data:image/")) return badRequest(res, "Profile photo is required");
-        if (photoDataUrl.length > 350_000) return badRequest(res, "Photo too large (try a smaller image)");
+        if (photoDataUrl.length > 5_500_000) return badRequest(res, "Photo too large (max 4 MB)");
         if (!/^data:image\/(png|jpeg|webp);base64,/.test(photoDataUrl)) {
           return badRequest(res, "Photo must be PNG, JPEG, or WebP");
         }
@@ -426,7 +426,7 @@ const server = http.createServer(async (req, res) => {
         if (body.photoDataUrl) {
           const photoDataUrl = String(body.photoDataUrl || "");
           if (!photoDataUrl.startsWith("data:image/")) return badRequest(res, "Invalid photo");
-          if (photoDataUrl.length > 350_000) return badRequest(res, "Photo too large");
+          if (photoDataUrl.length > 5_500_000) return badRequest(res, "Photo too large (max 4 MB)");
           if (!/^data:image\/(png|jpeg|webp);base64,/.test(photoDataUrl)) return badRequest(res, "Photo must be PNG, JPEG, or WebP");
           me.profile.photoDataUrl = photoDataUrl;
         }
