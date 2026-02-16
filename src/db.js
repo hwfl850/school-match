@@ -158,9 +158,17 @@ export async function searchUsers(school, q) {
   return res.rows;
 }
 
+export async function searchAllUsers(q) {
+  const res = await query(
+    `SELECT id, username, school, profile, questionnaire FROM users WHERE username LIKE $1 OR LOWER(profile->>'displayName') LIKE $1 ORDER BY username LIMIT 15`,
+    [`%${q}%`]
+  );
+  return res.rows;
+}
+
 export async function getSchoolUserList(school) {
   const res = await query(
-    `SELECT id, username, profile FROM users WHERE school = $1 ORDER BY username LIMIT 500`,
+    `SELECT id, username, profile, questionnaire FROM users WHERE school = $1 ORDER BY username LIMIT 500`,
     [school]
   );
   return res.rows;

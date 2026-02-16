@@ -80,6 +80,30 @@
         color: rgba(255,255,255,0.5);
         margin-bottom: 10px;
       }
+      .autosuggest-wrap { position: relative; }
+      .autosuggest-list {
+        position: absolute; top: 100%; left: 0; right: 0; z-index: 100;
+        background: #1e1e2e; border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 8px; max-height: 220px; overflow-y: auto;
+        display: none;
+      }
+      .autosuggest-list.open { display: block; }
+      .autosuggest-item {
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 10px; cursor: pointer;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+      }
+      .autosuggest-item:last-child { border-bottom: none; }
+      .autosuggest-item:hover, .autosuggest-item.active {
+        background: rgba(255,255,255,0.08);
+      }
+      .autosuggest-item .as-avatar {
+        width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+        background: #333; flex-shrink: 0;
+      }
+      .autosuggest-item .as-info { font-size: 13px; }
+      .autosuggest-item .as-name { font-weight: 600; }
+      .autosuggest-item .as-meta { font-size: 11px; color: rgba(255,255,255,0.4); }
       @media (max-width: 600px) {
         .admin-match { flex-wrap: wrap; gap: 8px; }
         .admin-match .pair { flex-wrap: wrap; }
@@ -119,13 +143,15 @@
           <h2>Ultimate Ship</h2>
           <div class="muted">Guarantee two users will be matched in the next drop. Enter their usernames below.</div>
           <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end;">
-            <div>
+            <div class="autosuggest-wrap">
               <label class="muted small">User 1</label>
-              <input id="forceA" placeholder="username" style="width: 140px;" />
+              <input id="forceA" placeholder="start typing..." autocomplete="off" style="width: 180px;" />
+              <div id="suggestA" class="autosuggest-list"></div>
             </div>
-            <div>
+            <div class="autosuggest-wrap">
               <label class="muted small">User 2</label>
-              <input id="forceB" placeholder="username" style="width: 140px;" />
+              <input id="forceB" placeholder="start typing..." autocomplete="off" style="width: 180px;" />
+              <div id="suggestB" class="autosuggest-list"></div>
             </div>
             <button class="btn" id="forceBtn" style="background: #e67e22;">Lock It In</button>
           </div>

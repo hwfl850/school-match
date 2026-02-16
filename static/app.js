@@ -991,6 +991,93 @@ async function initAdmin() {
     } catch (err) { forceErr.textContent = err.message; }
   };
 
+  function setupAutosuggest(inputEl, listEl) {
+    let debounceTimer = null;
+    let activeIdx = -1;
+    let items = [];
+
+    const close = () => { listEl.classList.remove("open"); items = []; activeIdx = -1; };
+
+    inputEl.addEventListener("input", () => {
+      clearTimeout(debounceTimer);
+      const q = (inputEl.value || "").trim();
+      if (q.length < 2) { close(); return; }
+      debounceTimer = setTimeout(async () => {
+        try {
+          const data = await api(`/api/admin/search-users?q=${encodeURIComponent(q)}`);
+          items = data.users || [];
+          if (!items.length) { close(); return; }
+          activeIdx = -1;
+          listEl.innerHTML = "";
+          items.forEach((u, i) => {
+            const gLabel = u.gender === "female" ? "F" : u.gender === "male" ? "M" : "?";
+            const div = document.createElement("div");
+            div.className = "autosuggest-item";
+            div.dataset.idx = i;
+            if (u.photo) {
+              const img = document.createElement("img");
+              img.className = "as-avatar";
+              img.src = u.photo;
+              div.appendChild(img);
+            } else {
+              const ph = document.createElement("div");
+              ph.className = "as-avatar";
+              div.appendChild(ph);
+            }
+            const info = document.createElement("div");
+            info.className = "as-info";
+            info.innerHTML = `<div class="as-name">${escapeHtml(u.displayName)}</div><div class="as-meta">@${escapeHtml(u.username)} · ${escapeHtml(u.school)} · ${gLabel}</div>`;
+            div.appendChild(info);
+            listEl.appendChild(div);
+          });
+          listEl.classList.add("open");
+        } catch { close(); }
+      }, 200);
+    });
+
+    listEl.addEventListener("mousedown", (e) => {
+      const el = e.target.closest(".autosuggest-item");
+      if (!el) return;
+      e.preventDefault();
+      const idx = parseInt(el.dataset.idx);
+      if (items[idx]) {
+        inputEl.value = items[idx].username;
+        close();
+      }
+    });
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (!listEl.classList.contains("open")) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIdx = Math.min(activeIdx + 1, items.length - 1);
+        updateActive();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIdx = Math.max(activeIdx - 1, 0);
+        updateActive();
+      } else if (e.key === "Enter" && activeIdx >= 0) {
+        e.preventDefault();
+        inputEl.value = items[activeIdx].username;
+        close();
+      } else if (e.key === "Escape") {
+        close();
+      }
+    });
+
+    function updateActive() {
+      listEl.querySelectorAll(".autosuggest-item").forEach((el, i) => {
+        el.classList.toggle("active", i === activeIdx);
+        if (i === activeIdx) el.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    inputEl.addEventListener("blur", () => { setTimeout(close, 150); });
+  }
+
+  setupAutosuggest($("#forceA"), $("#suggestA"));
+  setupAutosuggest($("#forceB"), $("#suggestB"));
+
   refresh();
   refreshForced();
 }

@@ -526,13 +526,21 @@ const server = http.createServer(async (req, res) => {
         const rows = await db.getSchoolUserList(me.school);
         const users = rows.map(r => {
           const profile = typeof r.profile === "string" ? JSON.parse(r.profile) : (r.profile || {});
+          const q = typeof r.questionnaire === "string" ? JSON.parse(r.questionnaire) : (r.questionnaire || {});
           return {
             id: r.id,
             username: r.username,
             displayName: profile.displayName || r.username,
             grade: profile.grade || "",
-            photo: profile.photoDataUrl || null
+            photo: profile.photoDataUrl || null,
+            gender: q.gender || ""
           };
+        });
+        users.sort((a, b) => {
+          const ga = a.gender === "female" ? 0 : a.gender === "male" ? 1 : 2;
+          const gb = b.gender === "female" ? 0 : b.gender === "male" ? 1 : 2;
+          if (ga !== gb) return ga - gb;
+          return a.username.localeCompare(b.username);
         });
         return jsonRes(res, 200, { ok: true, school: me.school, users });
       }
@@ -601,6 +609,25 @@ const server = http.createServer(async (req, res) => {
         if (!body || !body.matchId) return badRequest(res, "Missing matchId");
         await db.deleteMatch(body.matchId);
         return jsonRes(res, 200, { ok: true });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/admin/search-users") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+        if (!q) return jsonRes(res, 200, { ok: true, users: [] });
+        const rows = await db.searchAllUsers(q);
+        const users = rows.map(r => {
+          const profile = typeof r.profile === "string" ? JSON.parse(r.profile) : (r.profile || {});
+          const quest = typeof r.questionnaire === "string" ? JSON.parse(r.questionnaire) : (r.questionnaire || {});
+          return {
+            username: r.username,
+            displayName: profile.displayName || r.username,
+            photo: profile.photoDataUrl || null,
+            school: r.school || "",
+            gender: quest.gender || ""
+          };
+        });
+        return jsonRes(res, 200, { ok: true, users });
       }
 
       if (req.method === "GET" && url.pathname === "/api/admin/forced-matches") {
