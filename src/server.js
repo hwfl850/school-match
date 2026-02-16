@@ -98,6 +98,7 @@ function dbUserToApi(row) {
     profile,
     contact,
     questionnaire,
+    isAdmin: !!row.is_admin,
     createdAt: row.created_at
   };
 }
@@ -534,7 +535,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "GET" && url.pathname === "/api/admin/preview") {
-        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const matches = await db.getMatchesForWeek(weekKey);
         const released = await db.isDropReleased(weekKey);
@@ -550,14 +551,14 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/generate") {
-        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const changed = await generateMatchesForWeek(weekKey);
         return jsonRes(res, 200, { ok: true, changed });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/clear") {
-        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         await db.deleteMatchesForWeek(weekKey);
         await db.deleteDrop(weekKey);
@@ -565,7 +566,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/release") {
-        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const existingMatches = await db.getMatchesForWeek(weekKey);
         if (existingMatches.length === 0) return badRequest(res, "Generate matches first before releasing the drop");
@@ -574,7 +575,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/unrelease") {
-        if (me.username !== "admin") return jsonRes(res, 403, { error: "Forbidden" });
+        if (!me.isAdmin) return jsonRes(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         await db.unreleaseDrop(weekKey);
         return jsonRes(res, 200, { ok: true });
