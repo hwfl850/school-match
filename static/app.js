@@ -150,26 +150,28 @@ function renderQuestionnaire(container, answers = {}, gender = "") {
     p.style.fontWeight = "700";
     wrap.appendChild(p);
 
-    const row = document.createElement("div");
-    row.className = "row";
-    row.style.alignItems = "center";
-    row.style.marginTop = "10px";
+    const labelRow = document.createElement("div");
+    labelRow.style.display = "flex";
+    labelRow.style.justifyContent = "space-between";
+    labelRow.style.marginTop = "10px";
 
     const left = document.createElement("div");
     left.className = "muted small";
-    left.style.flex = "0 0 auto";
-    left.textContent = q.left;
+    left.textContent = `← ${q.left}`;
 
     const right = document.createElement("div");
     right.className = "muted small";
-    right.style.flex = "0 0 auto";
-    right.textContent = q.right;
+    right.textContent = `${q.right} →`;
+
+    labelRow.appendChild(left);
+    labelRow.appendChild(right);
+    wrap.appendChild(labelRow);
 
     const radios = document.createElement("div");
     radios.style.display = "flex";
     radios.style.gap = "10px";
-    radios.style.flex = "1";
     radios.style.justifyContent = "center";
+    radios.style.marginTop = "8px";
 
     for (let i = 1; i <= 5; i++) {
       const id = `${q.key}_${i}`;
@@ -180,6 +182,7 @@ function renderQuestionnaire(container, answers = {}, gender = "") {
       label.style.margin = "0";
       label.style.color = "var(--text)";
       label.style.fontSize = "13px";
+      label.style.cursor = "pointer";
       label.htmlFor = id;
 
       const input = document.createElement("input");
@@ -200,10 +203,7 @@ function renderQuestionnaire(container, answers = {}, gender = "") {
       radios.appendChild(label);
     }
 
-    row.appendChild(left);
-    row.appendChild(radios);
-    row.appendChild(right);
-    wrap.appendChild(row);
+    wrap.appendChild(radios);
     container.appendChild(wrap);
   }
 }
