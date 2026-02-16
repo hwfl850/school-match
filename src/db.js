@@ -212,3 +212,23 @@ export async function isDropReleased(weekKey) {
   const drop = await getDrop(weekKey);
   return drop?.released === true;
 }
+
+export async function createForcedMatch(fm) {
+  await query(
+    `INSERT INTO forced_matches (id, a_user_id, b_user_id, created_at) VALUES ($1, $2, $3, $4)`,
+    [fm.id, fm.aUserId, fm.bUserId, fm.createdAt || new Date().toISOString()]
+  );
+}
+
+export async function getPendingForcedMatches() {
+  const res = await query(`SELECT * FROM forced_matches WHERE used_in_week IS NULL ORDER BY created_at`);
+  return res.rows;
+}
+
+export async function markForcedMatchUsed(id, weekKey) {
+  await query(`UPDATE forced_matches SET used_in_week = $1 WHERE id = $2`, [weekKey, id]);
+}
+
+export async function deleteForcedMatch(id) {
+  await query(`DELETE FROM forced_matches WHERE id = $1`, [id]);
+}

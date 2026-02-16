@@ -929,7 +929,70 @@ async function initAdmin() {
     } catch (err) { alert(err.message); }
   };
 
+  const forcedList = $("#forcedList");
+  const forceErr = $("#forceErr");
+
+  async function refreshForced() {
+    try {
+      const data = await api("/api/admin/forced-matches");
+      if (!data.forcedMatches.length) {
+        forcedList.innerHTML = `<div class="muted small">No forced matches queued.</div>`;
+        return;
+      }
+      forcedList.innerHTML = data.forcedMatches.map(fm => {
+        const aPhoto = fm.userA.photo ? `<img class="avatar" src="${escapeHtml(fm.userA.photo)}" alt="" />` : `<div class="avatar"></div>`;
+        const bPhoto = fm.userB.photo ? `<img class="avatar" src="${escapeHtml(fm.userB.photo)}" alt="" />` : `<div class="avatar"></div>`;
+        return `
+          <div class="admin-match">
+            <div class="pair">
+              <div class="person">
+                ${aPhoto}
+                <div>
+                  <div class="name">${escapeHtml(fm.userA.displayName)}</div>
+                  <div class="uname">@${escapeHtml(fm.userA.username)}</div>
+                </div>
+              </div>
+              <div class="plus">+</div>
+              <div class="person">
+                ${bPhoto}
+                <div>
+                  <div class="name">${escapeHtml(fm.userB.displayName)}</div>
+                  <div class="uname">@${escapeHtml(fm.userB.username)}</div>
+                </div>
+              </div>
+            </div>
+            <div class="score-badge" style="background:rgba(230,126,34,0.2);color:#e67e22;">Locked In</div>
+            <button class="remove-btn" onclick="removeForcedMatch('${escapeHtml(fm.id)}')">Cancel</button>
+          </div>`;
+      }).join("");
+    } catch (err) {
+      forcedList.innerHTML = `<div class="error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  window.removeForcedMatch = async (id) => {
+    if (!confirm("Remove this forced match?")) return;
+    try {
+      await api("/api/admin/delete-forced-match", { method: "POST", body: JSON.stringify({ id }) });
+      refreshForced();
+    } catch (err) { alert(err.message); }
+  };
+
+  $("#forceBtn").onclick = async () => {
+    forceErr.textContent = "";
+    const aUsername = ($("#forceA").value || "").trim().toLowerCase();
+    const bUsername = ($("#forceB").value || "").trim().toLowerCase();
+    if (!aUsername || !bUsername) { forceErr.textContent = "Enter both usernames"; return; }
+    try {
+      await api("/api/admin/force-match", { method: "POST", body: JSON.stringify({ aUsername, bUsername }) });
+      $("#forceA").value = "";
+      $("#forceB").value = "";
+      refreshForced();
+    } catch (err) { forceErr.textContent = err.message; }
+  };
+
   refresh();
+  refreshForced();
 }
 
 async function initSchoolMatches() {

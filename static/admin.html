@@ -116,6 +116,24 @@
         </div>
 
         <div class="card">
+          <h2>Ultimate Ship</h2>
+          <div class="muted">Guarantee two users will be matched in the next drop. Enter their usernames below.</div>
+          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end;">
+            <div>
+              <label class="muted small">User 1</label>
+              <input id="forceA" placeholder="username" style="width: 140px;" />
+            </div>
+            <div>
+              <label class="muted small">User 2</label>
+              <input id="forceB" placeholder="username" style="width: 140px;" />
+            </div>
+            <button class="btn" id="forceBtn" style="background: #e67e22;">Lock It In</button>
+          </div>
+          <div id="forceErr" class="error" style="margin-top: 6px;"></div>
+          <div id="forcedList" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="card">
           <h2>Match Preview</h2>
           <div class="muted">Review and edit matches before releasing the drop.</div>
           <div id="previewArea" style="margin-top: 12px;"></div>

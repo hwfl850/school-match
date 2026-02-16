@@ -170,11 +170,36 @@ async function generateMatchesForWeek(weekKey) {
   const existing = await db.getMatchesForWeek(weekKey);
   if (existing.length > 0) return false;
 
+  const used = new Set();
+
+  const forcedMatches = await db.getPendingForcedMatches();
+  for (const fm of forcedMatches) {
+    const aRow = await db.getUserById(fm.a_user_id);
+    const bRow = await db.getUserById(fm.b_user_id);
+    if (!aRow || !bRow) continue;
+    const aUser = dbUserToApi(aRow);
+    const bUser = dbUserToApi(bRow);
+    if (!aUser.school || aUser.school !== bUser.school) continue;
+    if (used.has(aUser.id) || used.has(bUser.id)) continue;
+    used.add(aUser.id);
+    used.add(bUser.id);
+    const score = computeCompatibility(aUser, bUser);
+    await db.insertMatch({
+      id: newId("m_"),
+      weekKey,
+      school: aUser.school,
+      aUserId: aUser.id,
+      bUserId: bUser.id,
+      score,
+      createdAt: new Date().toISOString()
+    });
+    await db.markForcedMatchUsed(fm.id, weekKey);
+  }
+
   const schools = await db.getAllSchools();
   for (const school of schools) {
     const rawPool = await db.getSchoolUsersWithQuestionnaire(school);
     const pool = rawPool.map(dbUserToApi).filter(u => u.questionnaire?.gender);
-    const used = new Set();
     const pairs = [];
     for (let i = 0; i < pool.length; i++) {
       if (used.has(pool[i].id)) continue;
@@ -201,7 +226,7 @@ async function generateMatchesForWeek(weekKey) {
       await db.insertMatch({
         id: newId("m_"),
         weekKey,
-        school,
+        school: p.a.school,
         aUserId: p.a.id,
         bUserId: p.b.id,
         score: p.score,
@@ -575,6 +600,57 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         if (!body || !body.matchId) return badRequest(res, "Missing matchId");
         await db.deleteMatch(body.matchId);
+        return jsonRes(res, 200, { ok: true });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/admin/forced-matches") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const pending = await db.getPendingForcedMatches();
+        const results = [];
+        for (const fm of pending) {
+          const aRow = await db.getUserById(fm.a_user_id);
+          const bRow = await db.getUserById(fm.b_user_id);
+          const aUser = dbUserToApi(aRow);
+          const bUser = dbUserToApi(bRow);
+          results.push({
+            id: fm.id,
+            userA: { id: aUser?.id, username: aUser?.username, displayName: aUser?.profile?.displayName || aUser?.username, photo: aUser?.profile?.photoDataUrl },
+            userB: { id: bUser?.id, username: bUser?.username, displayName: bUser?.profile?.displayName || bUser?.username, photo: bUser?.profile?.photoDataUrl },
+            createdAt: fm.created_at
+          });
+        }
+        return jsonRes(res, 200, { ok: true, forcedMatches: results });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/force-match") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const body = await readJsonBody(req);
+        if (!body) return badRequest(res, "Invalid JSON");
+        const aUsername = normalizeUsername(body.aUsername);
+        const bUsername = normalizeUsername(body.bUsername);
+        if (!aUsername || !bUsername) return badRequest(res, "Provide both usernames");
+        if (aUsername === bUsername) return badRequest(res, "Pick two different users");
+        const aRow = await db.getUserByUsername(aUsername);
+        const bRow = await db.getUserByUsername(bUsername);
+        if (!aRow) return badRequest(res, `User "${aUsername}" not found`);
+        if (!bRow) return badRequest(res, `User "${bUsername}" not found`);
+        const aUser = dbUserToApi(aRow);
+        const bUser = dbUserToApi(bRow);
+        if (!aUser.school || aUser.school !== bUser.school) return badRequest(res, "Both users must be in the same school");
+        await db.createForcedMatch({
+          id: newId("fm_"),
+          aUserId: aUser.id,
+          bUserId: bUser.id,
+          createdAt: new Date().toISOString()
+        });
+        return jsonRes(res, 200, { ok: true });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/delete-forced-match") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const body = await readJsonBody(req);
+        if (!body || !body.id) return badRequest(res, "Missing id");
+        await db.deleteForcedMatch(body.id);
         return jsonRes(res, 200, { ok: true });
       }
 
