@@ -249,7 +249,10 @@ async function getAuthedUser(req) {
   const token = cookies.sm_session;
   if (!token) return null;
   const row = await db.getUserByToken(token);
-  return row ? dbUserToApi(row) : null;
+  if (!row) return null;
+  const user = dbUserToApi(row);
+  if (ADMIN_USERNAMES.includes(user.username)) user.isAdmin = true;
+  return user;
 }
 
 const server = http.createServer(async (req, res) => {

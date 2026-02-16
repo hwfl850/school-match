@@ -829,7 +829,7 @@ window.simulateDrop = async (count = 20) => {
 
 async function initAdmin() {
   const meData = await requireAuth();
-  if (!meData || meData.user.username !== "admin") {
+  if (!meData || !meData.user.isAdmin) {
     location.href = "/login.html";
     return;
   }
