@@ -60,6 +60,8 @@ function setTopbar(meData) {
   if (btn) btn.onclick = () => logout();
 }
 
+const GENDER_QUESTION = { key: "gender", section: "About You", text: "I am:", options: ["Male", "Female"] };
+
 const QUESTIONNAIRE = [
   // Values
   { key: "v_risk", section: "Values", text: "Risk-taking vs. risk-averse: which is more you?", left: "Risk-taking", right: "Risk-averse" },
@@ -89,8 +91,47 @@ const QUESTIONNAIRE = [
   { key: "r_pda", section: "Preferences", text: "I’m comfortable with public displays of affection (PDA).", left: "Not comfortable", right: "Very comfortable" }
 ];
 
-function renderQuestionnaire(container, answers = {}) {
+function renderQuestionnaire(container, answers = {}, gender = "") {
   container.innerHTML = "";
+
+  const genderWrap = document.createElement("div");
+  genderWrap.className = "card";
+  genderWrap.style.marginTop = "10px";
+  const genderTitle = document.createElement("h3");
+  genderTitle.textContent = GENDER_QUESTION.section;
+  genderTitle.style.margin = "0 0 6px";
+  genderWrap.appendChild(genderTitle);
+  const genderP = document.createElement("div");
+  genderP.textContent = GENDER_QUESTION.text;
+  genderP.style.fontWeight = "700";
+  genderWrap.appendChild(genderP);
+  const genderRow = document.createElement("div");
+  genderRow.style.display = "flex";
+  genderRow.style.gap = "16px";
+  genderRow.style.marginTop = "10px";
+  for (const opt of GENDER_QUESTION.options) {
+    const label = document.createElement("label");
+    label.style.display = "inline-flex";
+    label.style.alignItems = "center";
+    label.style.gap = "6px";
+    label.style.color = "var(--text)";
+    label.style.cursor = "pointer";
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "gender";
+    input.value = opt.toLowerCase();
+    input.style.width = "auto";
+    input.style.margin = "0";
+    if (gender === opt.toLowerCase()) input.checked = true;
+    const span = document.createElement("span");
+    span.textContent = opt;
+    label.appendChild(input);
+    label.appendChild(span);
+    genderRow.appendChild(label);
+  }
+  genderWrap.appendChild(genderRow);
+  container.appendChild(genderWrap);
+
   let lastSection = null;
   for (const q of QUESTIONNAIRE) {
     if (q.section !== lastSection) {
@@ -345,7 +386,8 @@ async function initQuestionnaire() {
 
   const q = await api("/api/questionnaire", { method: "GET" });
   const answers = q.questionnaire?.answers || {};
-  renderQuestionnaire($("#qContainer"), answers);
+  const savedGender = q.questionnaire?.gender || "";
+  renderQuestionnaire($("#qContainer"), answers, savedGender);
 
   $("#qForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -353,9 +395,12 @@ async function initQuestionnaire() {
     $("#qOk").textContent = "";
     try {
       const ans = collectAnswers($("#qForm"));
+      const genderEl = $("#qForm").querySelector('input[name="gender"]:checked');
+      if (!genderEl) throw new Error("Please select your gender (Male or Female).");
+      const gender = genderEl.value;
       if (Object.keys(ans).length < 8) throw new Error("Please answer all (or almost all) questions.");
-      await api("/api/questionnaire", { method: "POST", body: JSON.stringify({ answers: ans }) });
-      $("#qOk").textContent = "Saved. Your next match will drop Tuesday at 9pm.";
+      await api("/api/questionnaire", { method: "POST", body: JSON.stringify({ answers: ans, gender }) });
+      $("#qOk").textContent = "Saved! Check back for your match when the admin sends out the drop.";
       setTimeout(() => (location.href = "/reveal.html"), 650);
     } catch (err) {
       $("#qErr").textContent = String(err.message || err);
@@ -378,30 +423,14 @@ async function initReveal() {
   const shipPublic = $("#shipPublic");
   const shipSuggestA = $("#shipSuggestA");
   const shipSuggestB = $("#shipSuggestB");
-  let countdownInterval = null;
-
-  function startCountdown(targetIso) {
-    if (countdownInterval) clearInterval(countdownInterval);
-    if (countdownDate) countdownDate.textContent = fmtDateTime(targetIso) + " (Central)";
-    const tick = () => {
-      const left = timeLeftMs(targetIso);
-      if (countdownEl) countdownEl.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
-      if (left <= 0) {
-        clearInterval(countdownInterval);
-        refresh();
-      }
-    };
-    tick();
-    countdownInterval = setInterval(tick, 1000);
-  }
 
   async function refresh() {
     const m = await api("/api/match", { method: "GET" });
-    const dropTarget = m.status === "locked" ? m.revealAt : (m.nextRevealAt || m.revealAt);
-    if (dropTarget) startCountdown(dropTarget);
+    if (countdownEl) countdownEl.textContent = "";
+    if (countdownDate) countdownDate.textContent = "";
     status.textContent = m.status === "locked"
-      ? "Matches haven't dropped yet"
-      : `Last drop: ${fmtDateTime(m.revealAt)} (Central)`;
+      ? "Waiting for the admin to send out this week's drop..."
+      : "This week's drop is live!";
 
     if (m.status === "locked") {
       matchArea.innerHTML = "";
@@ -793,11 +822,16 @@ async function initAdmin() {
 
   const adminStatus = $("#adminStatus");
   const previewArea = $("#previewArea");
+  const releaseStatus = $("#releaseStatus");
 
   async function refresh() {
     try {
       const data = await api("/api/admin/preview");
       adminStatus.textContent = `Current Week: ${data.weekKey} · Matches: ${data.matches.length}`;
+      releaseStatus.textContent = data.released
+        ? "Drop is LIVE — users can see their matches now."
+        : "Drop is NOT released — users cannot see matches yet.";
+      releaseStatus.style.color = data.released ? "#28a745" : "#ff6b6b";
       if (data.matches.length === 0) {
         previewArea.innerHTML = `<div class="muted">No matches generated yet for this week.</div>`;
       } else {
@@ -823,8 +857,24 @@ async function initAdmin() {
     } catch (err) { alert(err.message); }
   };
 
+  $("#releaseBtn").onclick = async () => {
+    if (!confirm("Release this week's drop? All users will be able to see their matches.")) return;
+    try {
+      await api("/api/admin/release", { method: "POST", body: JSON.stringify({}) });
+      refresh();
+    } catch (err) { alert(err.message); }
+  };
+
+  $("#unreleaseBtn").onclick = async () => {
+    if (!confirm("Pull back the drop? Users will no longer be able to see their matches.")) return;
+    try {
+      await api("/api/admin/unrelease", { method: "POST", body: JSON.stringify({}) });
+      refresh();
+    } catch (err) { alert(err.message); }
+  };
+
   $("#clearBtn").onclick = async () => {
-    if (!confirm("Are you sure? This will delete ALL matches for this week.")) return;
+    if (!confirm("Are you sure? This will delete ALL matches for this week and pull back the drop.")) return;
     try {
       await api("/api/admin/clear", { method: "POST", body: JSON.stringify({}) });
       refresh();
@@ -847,7 +897,7 @@ async function initSchoolMatches() {
     try {
       const data = await api("/api/school-matches");
       if (data.status === "locked") {
-        area.innerHTML = `<div class="card"><h2>Drops are still locked</h2><div class="muted">Come back on ${fmtDateTime(data.revealAt)} to see everyone's matches!</div></div>`;
+        area.innerHTML = `<div class="card"><h2>Drops are still locked</h2><div class="muted">Waiting for the admin to send out this week's drop. Check back soon!</div></div>`;
         return;
       }
       dropDate.textContent = `Drop Week: ${data.weekKey}`;

@@ -32,7 +32,8 @@ function ensureDb() {
           sessions: [],
           ships: [],
           matches: [],
-          messages: []
+          messages: [],
+          drops: []
         },
         null,
         2
@@ -43,7 +44,9 @@ function ensureDb() {
 
 function readDb() {
   ensureDb();
-  return JSON.parse(readFileSync(DB_PATH, "utf8"));
+  const db = JSON.parse(readFileSync(DB_PATH, "utf8"));
+  if (!db.drops) db.drops = [];
+  return db;
 }
 
 function writeDb(db) {
@@ -191,21 +194,29 @@ function computeCompatibility(a, b) {
   return Math.round((total / keys.length) * 100);
 }
 
+function isDropReleased(db, weekKey) {
+  const drop = db.drops.find(d => d.weekKey === weekKey);
+  return drop?.released === true;
+}
+
 function generateMatchesForWeek(db, weekKey) {
   const existing = db.matches.filter((m) => m.weekKey === weekKey);
   if (existing.length > 0) return false;
 
   const schools = [...new Set(db.users.map((u) => u.school).filter(Boolean))];
   for (const school of schools) {
-    const pool = db.users.filter((u) => u.school === school && u.questionnaire);
+    const pool = db.users.filter((u) => u.school === school && u.questionnaire && u.questionnaire.gender);
     const used = new Set();
     const pairs = [];
     for (let i = 0; i < pool.length; i++) {
       if (used.has(pool[i].id)) continue;
+      const iGender = pool[i].questionnaire.gender;
       let bestJ = -1;
       let bestScore = -1;
       for (let j = i + 1; j < pool.length; j++) {
         if (used.has(pool[j].id)) continue;
+        const jGender = pool[j].questionnaire.gender;
+        if (iGender === jGender) continue;
         const score = computeCompatibility(pool[i], pool[j]);
         if (score > bestScore) {
           bestScore = score;
@@ -460,13 +471,15 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         if (!body || typeof body.answers !== "object") return badRequest(res, "Invalid JSON");
         const answers = body.answers || {};
+        const gender = String(body.gender || "").toLowerCase();
+        if (gender !== "male" && gender !== "female") return badRequest(res, "Please select your gender (male or female)");
         const cleaned = {};
         for (const [k, v] of Object.entries(answers)) {
           const n = Number(v);
           if (!Number.isFinite(n)) continue;
           cleaned[k] = Math.max(1, Math.min(5, Math.round(n)));
         }
-        me.questionnaire = { answers: cleaned, completedAt: new Date().toISOString() };
+        me.questionnaire = { answers: cleaned, gender, completedAt: new Date().toISOString() };
         writeDb(db);
         return json(res, 200, { ok: true, questionnaire: me.questionnaire });
       }
@@ -594,7 +607,8 @@ const server = http.createServer(async (req, res) => {
         if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         const matches = db.matches.filter(m => m.weekKey === weekKey);
-        return json(res, 200, { ok: true, matches, weekKey });
+        const released = isDropReleased(db, weekKey);
+        return json(res, 200, { ok: true, matches, weekKey, released });
       }
 
       if (req.method === "POST" && url.pathname === "/api/admin/generate") {
@@ -609,6 +623,35 @@ const server = http.createServer(async (req, res) => {
         if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
         const weekKey = currentWeekKey(new Date());
         db.matches = db.matches.filter(m => m.weekKey !== weekKey);
+        db.drops = db.drops.filter(d => d.weekKey !== weekKey);
+        writeDb(db);
+        return json(res, 200, { ok: true });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/release") {
+        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        const weekKey = currentWeekKey(new Date());
+        const existingMatches = db.matches.filter(m => m.weekKey === weekKey);
+        if (existingMatches.length === 0) return badRequest(res, "Generate matches first before releasing the drop");
+        let drop = db.drops.find(d => d.weekKey === weekKey);
+        if (!drop) {
+          drop = { weekKey, released: false, releasedAt: null };
+          db.drops.push(drop);
+        }
+        drop.released = true;
+        drop.releasedAt = new Date().toISOString();
+        writeDb(db);
+        return json(res, 200, { ok: true, drop });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/unrelease") {
+        if (me.username !== "admin") return json(res, 403, { error: "Forbidden" });
+        const weekKey = currentWeekKey(new Date());
+        let drop = db.drops.find(d => d.weekKey === weekKey);
+        if (drop) {
+          drop.released = false;
+          drop.releasedAt = null;
+        }
         writeDb(db);
         return json(res, 200, { ok: true });
       }
@@ -616,12 +659,10 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "GET" && url.pathname === "/api/school-matches") {
         if (!me.school) return badRequest(res, "Missing school");
         const now = new Date();
-        const revealAtDate = getLastTuesday9pm(now);
-        if (now.getTime() < revealAtDate.getTime()) {
-          return json(res, 200, { ok: true, status: "locked", revealAt: revealAtDate.toISOString() });
-        }
-
         const weekKey = currentWeekKey(now);
+        if (!isDropReleased(db, weekKey)) {
+          return json(res, 200, { ok: true, status: "locked" });
+        }
         const matches = db.matches.filter(m => m.weekKey === weekKey && m.school === me.school);
         const results = matches.map(m => {
           const uA = db.users.find(u => u.id === m.aUserId);
@@ -639,35 +680,24 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "GET" && url.pathname === "/api/match") {
         const now = new Date();
         const weekKey = currentWeekKey(now);
-        const revealAtDate = getLastTuesday9pm(now);
 
-        // At/after reveal time, ensure this week's matches exist (idempotent).
-        if (now.getTime() >= revealAtDate.getTime()) {
-          const changed = generateMatchesForWeek(db, weekKey);
-          if (changed) writeDb(db);
+        if (!isDropReleased(db, weekKey)) {
+          return json(res, 200, {
+            ok: true,
+            status: "locked",
+            weekKey
+          });
         }
 
         const matchRecord = db.matches.find(
           (m) => m.weekKey === weekKey && (m.aUserId === me.id || m.bUserId === me.id)
         );
 
-        if (now.getTime() < revealAtDate.getTime()) {
-          return json(res, 200, {
-            ok: true,
-            status: "locked",
-            weekKey,
-            revealAt: revealAtDate.toISOString(),
-            nextRevealAt: getNextTuesday9pm(now).toISOString()
-          });
-        }
-
         if (!matchRecord) {
           return json(res, 200, {
             ok: true,
             status: "none",
-            weekKey,
-            revealAt: revealAtDate.toISOString(),
-            nextRevealAt: getNextTuesday9pm(now).toISOString()
+            weekKey
           });
         }
 
@@ -677,8 +707,6 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           status: "ready",
           weekKey,
-          revealAt: revealAtDate.toISOString(),
-          nextRevealAt: getNextTuesday9pm(now).toISOString(),
           match: {
             user: safeUser(other),
             phone: other?.contact?.phone || null,

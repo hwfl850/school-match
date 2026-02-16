@@ -26,10 +26,13 @@
         <div class="card">
           <h2>Drop Management</h2>
           <div id="adminStatus" class="muted">Loading...</div>
-          <div style="margin-top: 12px; display: flex; gap: 10px;">
+          <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
             <button class="btn" id="generateBtn">Generate Current Week Matches</button>
+            <button class="btn" id="releaseBtn" style="background: #28a745;">Release Drop to Users</button>
+            <button class="btn secondary" id="unreleaseBtn">Pull Back Drop</button>
             <button class="btn secondary" id="clearBtn">Clear This Week's Matches</button>
           </div>
+          <div id="releaseStatus" class="muted" style="margin-top: 8px;"></div>
         </div>
 
         <div class="card">
