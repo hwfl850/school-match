@@ -262,7 +262,8 @@ async function initLogin() {
     "Pensacola High School",
     "Washington High School",
     "Gulf Breeze High School",
-    "Tate High School"
+    "Tate High School",
+    "West Florida High School"
   ];
   schoolOptions($("#regSchool"), schools, "");
 
@@ -752,7 +753,8 @@ window.simulateDrop = async (count = 20) => {
     "Pensacola High School",
     "Washington High School",
     "Gulf Breeze High School",
-    "Tate High School"
+    "Tate High School",
+    "West Florida High School"
   ];
   const users = [];
   const now = new Date();

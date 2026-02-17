@@ -19,7 +19,8 @@ const SCHOOLS = [
   "Pensacola High School",
   "Washington High School",
   "Gulf Breeze High School",
-  "Tate High School"
+  "Tate High School",
+  "West Florida High School"
 ];
 
 function jsonRes(res, status, obj) {
