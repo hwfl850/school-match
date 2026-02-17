@@ -572,11 +572,17 @@ const server = http.createServer(async (req, res) => {
           const bu = schoolUsers.find(u => u.id === p.bUserId);
           const aProfile = typeof au?.profile === "string" ? JSON.parse(au.profile) : (au?.profile || {});
           const bProfile = typeof bu?.profile === "string" ? JSON.parse(bu.profile) : (bu?.profile || {});
+          const aQ = typeof au?.questionnaire === "string" ? JSON.parse(au.questionnaire) : (au?.questionnaire || {});
+          const bQ = typeof bu?.questionnaire === "string" ? JSON.parse(bu.questionnaire) : (bu?.questionnaire || {});
           pairs.push({
             aUserId: p.aUserId,
             bUserId: p.bUserId,
             aDisplay: aProfile.displayName || au?.username || "unknown",
             bDisplay: bProfile.displayName || bu?.username || "unknown",
+            aPhoto: aProfile.photoDataUrl || null,
+            bPhoto: bProfile.photoDataUrl || null,
+            aGender: aQ.gender || "",
+            bGender: bQ.gender || "",
             votes: p.votes
           });
         }

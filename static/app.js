@@ -512,6 +512,51 @@ async function initReveal() {
             .join("");
         }
       }
+
+      const topShipsEl = $("#topShips");
+      if (topShipsEl && b.pairs?.length) {
+        const oppPairs = b.pairs.filter(p =>
+          p.aGender && p.bGender && p.aGender !== p.bGender
+        ).slice(0, 5);
+        if (!oppPairs.length) {
+          topShipsEl.innerHTML = `<div class="muted small">No opposite-gender ships yet this week.</div>`;
+        } else {
+          topShipsEl.innerHTML = oppPairs.map((p, i) => {
+            const aImg = p.aPhoto
+              ? `<img src="" style="width:42px;height:42px;border-radius:50%;object-fit:cover;" />`
+              : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`;
+            const bImg = p.bPhoto
+              ? `<img src="" style="width:42px;height:42px;border-radius:50%;object-fit:cover;" />`
+              : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`;
+            return `
+              <div class="matchCard" style="margin-bottom:10px; padding:12px;" data-top-ship="${i}">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div style="flex:1; text-align:center;">
+                    ${aImg}
+                    <div class="muted small">${escapeHtml(p.aDisplay)}</div>
+                  </div>
+                  <div style="text-align:center;">
+                    <div class="muted" style="font-weight:900;">+</div>
+                    <div class="muted small">${p.votes} ship${p.votes === 1 ? "" : "s"}</div>
+                  </div>
+                  <div style="flex:1; text-align:center;">
+                    ${bImg}
+                    <div class="muted small">${escapeHtml(p.bDisplay)}</div>
+                  </div>
+                </div>
+              </div>`;
+          }).join("");
+          oppPairs.forEach((p, i) => {
+            const card = topShipsEl.querySelector(`[data-top-ship="${i}"]`);
+            if (!card) return;
+            const imgs = card.querySelectorAll("img");
+            if (p.aPhoto && imgs[0]) imgs[0].src = p.aPhoto;
+            if (p.bPhoto && imgs[1]) imgs[1].src = p.bPhoto;
+          });
+        }
+      } else if (topShipsEl) {
+        topShipsEl.innerHTML = `<div class="muted small">No ships yet this week.</div>`;
+      }
     } catch {
       // ignore
     }
