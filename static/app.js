@@ -450,43 +450,38 @@ async function initReveal() {
 
     if (m.status === "locked") {
       matchArea.innerHTML = "";
-      return;
-    }
-
-    if (m.status === "none") {
+    } else if (m.status === "none") {
       matchArea.innerHTML = `<div class="muted" style="padding:8px 0;">No match for you this week. This can happen if there aren't enough completed questionnaires in your school pool yet.</div>`;
-    }
-
-    if (m.status === "ready") {
-    const u = m.match.user;
-    const phone = m.match.phone;
-    const traits = (m.match.sharedTraits || [])
-      .map((t) => `<div class="trait"><b>${t.label}</b><span class="muted small">closeness ${t.closeness}</span></div>`)
-      .join("");
-    const photo = u.profile?.photoDataUrl
-      ? `<img src="${escapeHtml(u.profile.photoDataUrl)}" alt="Match photo" style="width:78px;height:78px;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);" />`
-      : `<div style="width:78px;height:78px;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;" class="muted small">No photo</div>`;
-    const phoneHtml = phone ? `<div class="trait"><b>Phone (only you can see)</b><span class="muted small">${escapeHtml(phone)}</span></div>` : "";
-    matchArea.innerHTML = `
-      <div class="matchCard">
-        <div class="muted small">Your match</div>
-        <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
-          ${photo}
-          <div style="flex:1;">
-            <h2 style="margin:0;">${u.profile?.displayName || u.username}</h2>
-            <div class="muted">${u.profile?.grade ? `Grade: ${escapeHtml(u.profile.grade)}` : ""}</div>
+    } else if (m.status === "ready") {
+      const u = m.match.user;
+      const phone = m.match.phone;
+      const traits = (m.match.sharedTraits || [])
+        .map((t) => `<div class="trait"><b>${t.label}</b><span class="muted small">closeness ${t.closeness}</span></div>`)
+        .join("");
+      const photo = u.profile?.photoDataUrl
+        ? `<img src="${escapeHtml(u.profile.photoDataUrl)}" alt="Match photo" style="width:78px;height:78px;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);" />`
+        : `<div style="width:78px;height:78px;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;" class="muted small">No photo</div>`;
+      const phoneHtml = phone ? `<div class="trait"><b>Phone (only you can see)</b><span class="muted small">${escapeHtml(phone)}</span></div>` : "";
+      matchArea.innerHTML = `
+        <div class="matchCard">
+          <div class="muted small">Your match</div>
+          <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
+            ${photo}
+            <div style="flex:1;">
+              <h2 style="margin:0;">${u.profile?.displayName || u.username}</h2>
+              <div class="muted">${u.profile?.grade ? `Grade: ${escapeHtml(u.profile.grade)}` : ""}</div>
+            </div>
+          </div>
+          <div class="score">${m.match.score}<span class="muted" style="font-size:14px;"> / 100</span></div>
+          <div class="muted">Shared traits</div>
+          ${traits || `<div class="muted small" style="margin-top:8px;">Not enough overlapping answers yet (you can update your questionnaire anytime).</div>`}
+          ${phoneHtml}
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+            <a class="btn" href="/messages.html?withUserId=${encodeURIComponent(u.id)}">Message</a>
+            <a class="btn secondary" href="/profile.html">Edit profile</a>
           </div>
         </div>
-        <div class="score">${m.match.score}<span class="muted" style="font-size:14px;"> / 100</span></div>
-        <div class="muted">Shared traits</div>
-        ${traits || `<div class="muted small" style="margin-top:8px;">Not enough overlapping answers yet (you can update your questionnaire anytime).</div>`}
-        ${phoneHtml}
-        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
-          <a class="btn" href="/messages.html?withUserId=${encodeURIComponent(u.id)}">Message</a>
-          <a class="btn secondary" href="/profile.html">Edit profile</a>
-        </div>
-      </div>
-    `;
+      `;
     }
 
     // Public shipping board (same-school, current week)
