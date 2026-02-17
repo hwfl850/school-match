@@ -215,7 +215,7 @@ async function generateMatchesForWeek(weekKey) {
         const pairKey = [pool[i].id, pool[j].id].sort().join("|");
         const votes = shipVotes[pairKey] || 0;
         if (votes > 0) {
-          score = Math.min(100, score + votes * 5);
+          score = Math.min(100, score + votes * 5.759);
         }
         allPairs.push({ a: pool[i], b: pool[j], score });
       }
