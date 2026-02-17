@@ -202,15 +202,12 @@ async function generateMatchesForWeek(weekKey) {
   const schools = await db.getAllSchools();
   for (const school of schools) {
     const rawPool = await db.getSchoolUsersWithQuestionnaire(school);
-    const pool = rawPool.map(dbUserToApi).filter(u => u.questionnaire?.gender);
-    const pairs = [];
+    const pool = rawPool.map(dbUserToApi).filter(u => u.questionnaire?.gender && !used.has(u.id));
+
+    const allPairs = [];
     for (let i = 0; i < pool.length; i++) {
-      if (used.has(pool[i].id)) continue;
       const iGender = pool[i].questionnaire.gender;
-      let bestJ = -1;
-      let bestScore = -1;
       for (let j = i + 1; j < pool.length; j++) {
-        if (used.has(pool[j].id)) continue;
         const jGender = pool[j].questionnaire.gender;
         if (iGender === jGender) continue;
         let score = computeCompatibility(pool[i], pool[j]);
@@ -219,18 +216,21 @@ async function generateMatchesForWeek(weekKey) {
         if (votes > 0) {
           score = Math.min(100, score + votes * 5);
         }
-        if (score > bestScore) {
-          bestScore = score;
-          bestJ = j;
-        }
-      }
-      if (bestJ >= 0) {
-        used.add(pool[i].id);
-        used.add(pool[bestJ].id);
-        pairs.push({ a: pool[i], b: pool[bestJ], score: bestScore });
+        allPairs.push({ a: pool[i], b: pool[j], score });
       }
     }
-    for (const p of pairs) {
+
+    allPairs.sort((x, y) => y.score - x.score);
+
+    const matches = [];
+    for (const p of allPairs) {
+      if (used.has(p.a.id) || used.has(p.b.id)) continue;
+      used.add(p.a.id);
+      used.add(p.b.id);
+      matches.push(p);
+    }
+
+    for (const p of matches) {
       await db.insertMatch({
         id: newId("m_"),
         weekKey,
