@@ -101,6 +101,22 @@ export async function getPublicShips(weekKey, schoolUserIds) {
   }));
 }
 
+export async function getShipVotesForWeek(weekKey) {
+  const res = await query(
+    `SELECT LEAST(a_user_id, b_user_id) AS pair_a, GREATEST(a_user_id, b_user_id) AS pair_b, COUNT(*) as votes
+     FROM ships
+     WHERE week_key = $1
+     GROUP BY pair_a, pair_b`,
+    [weekKey]
+  );
+  const map = {};
+  for (const row of res.rows) {
+    const key = row.pair_a + "|" + row.pair_b;
+    map[key] = Number(row.votes);
+  }
+  return map;
+}
+
 export async function getMatchesForWeek(weekKey) {
   const res = await query(`SELECT * FROM matches WHERE week_key = $1`, [weekKey]);
   return res.rows;

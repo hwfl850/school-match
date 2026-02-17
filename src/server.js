@@ -196,6 +196,8 @@ async function generateMatchesForWeek(weekKey) {
     await db.markForcedMatchUsed(fm.id, weekKey);
   }
 
+  const shipVotes = await db.getShipVotesForWeek(weekKey);
+
   const schools = await db.getAllSchools();
   for (const school of schools) {
     const rawPool = await db.getSchoolUsersWithQuestionnaire(school);
@@ -210,7 +212,12 @@ async function generateMatchesForWeek(weekKey) {
         if (used.has(pool[j].id)) continue;
         const jGender = pool[j].questionnaire.gender;
         if (iGender === jGender) continue;
-        const score = computeCompatibility(pool[i], pool[j]);
+        let score = computeCompatibility(pool[i], pool[j]);
+        const pairKey = [pool[i].id, pool[j].id].sort().join("|");
+        const votes = shipVotes[pairKey] || 0;
+        if (votes > 0) {
+          score = Math.min(100, score + votes * 5);
+        }
         if (score > bestScore) {
           bestScore = score;
           bestJ = j;
