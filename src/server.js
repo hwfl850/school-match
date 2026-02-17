@@ -238,7 +238,7 @@ async function generateMatchesForWeek(weekKey) {
         school: p.a.school,
         aUserId: p.a.id,
         bUserId: p.b.id,
-        score: p.score,
+        score: Math.round(p.score),
         createdAt: new Date().toISOString()
       });
     }
