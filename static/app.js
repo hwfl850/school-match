@@ -514,7 +514,7 @@ async function initReveal() {
       }
 
       const topShipsEl = $("#topShips");
-      if (topShipsEl && b.pairs?.length) {
+      if (topShipsEl && b.pairs && b.pairs.length > 0) {
         const oppPairs = b.pairs.filter(p =>
           p.aGender && p.bGender && p.aGender !== p.bGender
         ).slice(0, 5);
