@@ -256,3 +256,16 @@ export async function markForcedMatchUsed(id, weekKey) {
 export async function deleteForcedMatch(id) {
   await query(`DELETE FROM forced_matches WHERE id = $1`, [id]);
 }
+
+export async function runMigrations() {
+  await query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS excluded_from_matching BOOLEAN DEFAULT FALSE`);
+}
+
+export async function getExcludedUsers() {
+  const res = await query(`SELECT * FROM users WHERE excluded_from_matching = TRUE ORDER BY username`);
+  return res.rows;
+}
+
+export async function setUserExcluded(userId, excluded) {
+  await query(`UPDATE users SET excluded_from_matching = $1 WHERE id = $2`, [excluded, userId]);
+}

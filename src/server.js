@@ -102,6 +102,7 @@ function dbUserToApi(row) {
     contact,
     questionnaire,
     isAdmin: !!row.is_admin,
+    excludedFromMatching: !!row.excluded_from_matching,
     createdAt: row.created_at
   };
 }
@@ -202,7 +203,7 @@ async function generateMatchesForWeek(weekKey) {
   const schools = await db.getAllSchools();
   for (const school of schools) {
     const rawPool = await db.getSchoolUsersWithQuestionnaire(school);
-    const pool = rawPool.map(dbUserToApi).filter(u => u.questionnaire?.gender && !used.has(u.id));
+    const pool = rawPool.map(dbUserToApi).filter(u => u.questionnaire?.gender && !used.has(u.id) && !u.excludedFromMatching);
 
     const allPairs = [];
     for (let i = 0; i < pool.length; i++) {
@@ -722,6 +723,34 @@ const server = http.createServer(async (req, res) => {
         return jsonRes(res, 200, { ok: true });
       }
 
+      if (req.method === "GET" && url.pathname === "/api/admin/excluded") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const rows = await db.getExcludedUsers();
+        const users = rows.map(r => {
+          const u = dbUserToApi(r);
+          return { id: u.id, username: u.username, displayName: u.profile?.displayName || u.username, school: u.school || "", photo: u.profile?.photoDataUrl || null };
+        });
+        return jsonRes(res, 200, { ok: true, users });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/exclude") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const body = await readJsonBody(req);
+        if (!body?.username) return badRequest(res, "Provide username");
+        const row = await db.getUserByUsername(normalizeUsername(body.username));
+        if (!row) return badRequest(res, "User not found");
+        await db.setUserExcluded(row.id, true);
+        return jsonRes(res, 200, { ok: true });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/admin/include") {
+        if (!me.isAdmin && !ADMIN_USERNAMES.includes(me.username)) return jsonRes(res, 403, { error: "Forbidden" });
+        const body = await readJsonBody(req);
+        if (!body?.userId) return badRequest(res, "Provide userId");
+        await db.setUserExcluded(body.userId, false);
+        return jsonRes(res, 200, { ok: true });
+      }
+
       if (req.method === "GET" && url.pathname === "/api/school-matches") {
         if (!me.school) return badRequest(res, "Missing school");
         const now = new Date();
@@ -846,6 +875,11 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`School Match running: http://0.0.0.0:${PORT}`);
+db.runMigrations().then(() => {
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`School Match running: http://0.0.0.0:${PORT}`);
+  });
+}).catch(err => {
+  console.error("Migration failed:", err);
+  process.exit(1);
 });

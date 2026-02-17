@@ -1097,9 +1097,67 @@ async function initAdmin() {
 
   setupAutosuggest($("#forceA"), $("#suggestA"));
   setupAutosuggest($("#forceB"), $("#suggestB"));
+  setupAutosuggest($("#excludeInput"), $("#suggestExclude"));
+
+  const excludedList = $("#excludedList");
+  const excludeErr = $("#excludeErr");
+
+  async function refreshExcluded() {
+    try {
+      const data = await api("/api/admin/excluded");
+      if (!data.users.length) {
+        excludedList.innerHTML = `<div class="muted small">No excluded users.</div>`;
+        return;
+      }
+      excludedList.innerHTML = data.users.map(u => {
+        const photo = u.photo ? `<img class="avatar" src="" data-exc-photo="${escapeHtml(u.id)}" alt="" />` : `<div class="avatar"></div>`;
+        return `
+          <div class="admin-match">
+            <div class="pair">
+              <div class="person">
+                ${photo}
+                <div>
+                  <div class="name">${escapeHtml(u.displayName)}</div>
+                  <div class="uname">@${escapeHtml(u.username)} · ${escapeHtml(u.school)}</div>
+                </div>
+              </div>
+            </div>
+            <button class="remove-btn" onclick="includeUser('${escapeHtml(u.id)}')">Re-include</button>
+          </div>`;
+      }).join("");
+      data.users.forEach(u => {
+        if (u.photo) {
+          const img = excludedList.querySelector(`[data-exc-photo="${u.id}"]`);
+          if (img) img.src = u.photo;
+        }
+      });
+    } catch (err) {
+      excludedList.innerHTML = `<div class="error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  window.includeUser = async (userId) => {
+    if (!confirm("Re-include this user in matching?")) return;
+    try {
+      await api("/api/admin/include", { method: "POST", body: JSON.stringify({ userId }) });
+      refreshExcluded();
+    } catch (err) { alert(err.message); }
+  };
+
+  $("#excludeBtn").onclick = async () => {
+    excludeErr.textContent = "";
+    const username = ($("#excludeInput").value || "").trim().toLowerCase();
+    if (!username) { excludeErr.textContent = "Enter a username"; return; }
+    try {
+      await api("/api/admin/exclude", { method: "POST", body: JSON.stringify({ username }) });
+      $("#excludeInput").value = "";
+      refreshExcluded();
+    } catch (err) { excludeErr.textContent = err.message; }
+  };
 
   refresh();
   refreshForced();
+  refreshExcluded();
 }
 
 async function initSchoolMatches() {

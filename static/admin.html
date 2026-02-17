@@ -160,6 +160,21 @@
         </div>
 
         <div class="card">
+          <h2>Excluded from Matching</h2>
+          <div class="muted">Users listed here will be skipped during match generation.</div>
+          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end;">
+            <div class="autosuggest-wrap">
+              <label class="muted small">Username</label>
+              <input id="excludeInput" placeholder="start typing..." autocomplete="off" style="width: 220px;" />
+              <div id="suggestExclude" class="autosuggest-list"></div>
+            </div>
+            <button class="btn" id="excludeBtn" style="background: #e74c3c;">Exclude User</button>
+          </div>
+          <div id="excludeErr" class="error" style="margin-top: 6px;"></div>
+          <div id="excludedList" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="card">
           <h2>Match Preview</h2>
           <div class="muted">Review and edit matches before releasing the drop.</div>
           <div id="previewArea" style="margin-top: 12px;"></div>
