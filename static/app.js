@@ -421,7 +421,6 @@ async function initReveal() {
   const matchArea = $("#matchArea");
   const schoolMatchesArea = $("#schoolMatchesArea");
   const shipForm = $("#shipForm");
-  const shipPublic = $("#shipPublic");
   const shipSuggestA = $("#shipSuggestA");
   const shipSuggestB = $("#shipSuggestB");
   let countdownInterval = null;
@@ -487,27 +486,6 @@ async function initReveal() {
     // Public shipping board (same-school, current week)
     try {
       const b = await api("/api/ships/public", { method: "GET" });
-      if (shipPublic) {
-        if (!b.pairs?.length) {
-          shipPublic.innerHTML = `<div class="muted small">No public ships yet for this week.</div>`;
-        } else {
-          shipPublic.innerHTML = b.pairs
-            .slice(0, 12)
-            .map(
-              (p) => `
-                <div class="trait">
-                  <div style="flex:1;">
-                    <b>${escapeHtml(p.aDisplay)} + ${escapeHtml(p.bDisplay)}</b>
-                    <div class="muted small">${p.votes} ship${p.votes === 1 ? "" : "s"}</div>
-                  </div>
-                  <div class="chip on">+odds</div>
-                </div>
-              `
-            )
-            .join("");
-        }
-      }
-
       const topShipsEl = $("#topShips");
       if (topShipsEl && b.pairs && b.pairs.length > 0) {
         const oppPairs = b.pairs.filter(p =>
