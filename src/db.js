@@ -69,9 +69,9 @@ export async function deleteSession(token) {
 
 export async function createShip(ship) {
   await query(
-    `INSERT INTO ships (id, week_key, from_user_id, a_user_id, b_user_id, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [ship.id, ship.weekKey, ship.fromUserId, ship.aUserId, ship.bUserId, ship.createdAt || new Date().toISOString()]
+    `INSERT INTO ships (id, week_key, from_user_id, a_user_id, b_user_id, from_username, a_username, b_username, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [ship.id, ship.weekKey, ship.fromUserId, ship.aUserId, ship.bUserId, ship.fromUsername || null, ship.aUsername || null, ship.bUsername || null, ship.createdAt || new Date().toISOString()]
   );
 }
 

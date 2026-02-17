@@ -502,6 +502,9 @@ const server = http.createServer(async (req, res) => {
           fromUserId,
           aUserId: aUser.id,
           bUserId: bUser.id,
+          fromUsername: me.username,
+          aUsername: aUser.username,
+          bUsername: bUser.username,
           createdAt: new Date().toISOString()
         });
         return jsonRes(res, 200, { ok: true });
