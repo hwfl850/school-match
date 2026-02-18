@@ -455,7 +455,7 @@ async function initReveal() {
       const u = m.match.user;
       const phone = m.match.phone;
       const traits = (m.match.sharedTraits || [])
-        .map((t) => `<div class="trait"><b>${escapeHtml(t.label)}</b><span class="muted small">${escapeHtml(t.value)}${t.closeness === "exact" ? " (exact match)" : ""}</span></div>`)
+        .map((t) => `<div class="trait"><b>${escapeHtml(t.label)}</b><span class="muted small">${escapeHtml(t.value)}</span></div>`)
         .join("");
       const photo = u.profile?.photoDataUrl
         ? `<img src="${escapeHtml(u.profile.photoDataUrl)}" alt="Match photo" style="width:78px;height:78px;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);" />`

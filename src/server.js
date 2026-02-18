@@ -179,10 +179,11 @@ function computeSharedTraits(a, b) {
     if (diff > 1) continue;
     const avg = (av + bv) / 2;
     let desc;
-    if (avg <= 2) desc = meta.low;
-    else if (avg >= 4) desc = meta.high;
-    else desc = "Similar";
-    traits.push({ label: meta.text, value: desc, closeness: diff === 0 ? "exact" : "close" });
+    if (avg < 3) desc = meta.low;
+    else if (avg > 3) desc = meta.high;
+    else desc = "Middle ground";
+    const tag = diff === 0 ? " (exact match)" : " (similar answer)";
+    traits.push({ label: meta.text, value: desc + tag, closeness: diff === 0 ? "exact" : "close" });
   }
   traits.sort((x, y) => (x.closeness === "exact" ? 0 : 1) - (y.closeness === "exact" ? 0 : 1));
   return traits;
