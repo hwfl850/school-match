@@ -152,6 +152,42 @@ function currentWeekKey(now = new Date()) {
   return formatLocalYMD(getLastTuesday9pm(now));
 }
 
+const QUESTION_META = {
+  v_risk: { text: "Risk-taking vs. risk-averse", low: "Risk-taking", high: "Risk-averse" },
+  v_rulebend: { text: "Would cheat to pass", low: "Absolutely", high: "Never" },
+  v_conflict: { text: "Handling conflict", low: "Let it cool off", high: "Address immediately" },
+  i_kendrick_bieber: { text: "Kendrick or Bieber", low: "Kendrick", high: "Bieber" },
+  i_sports: { text: "Sports importance", low: "Not at all", high: "Very much" },
+  i_creative: { text: "Creative hobbies", low: "Not at all", high: "Very much" },
+  l_sleep: { text: "Sleep schedule", low: "Night-owl", high: "Early-bird" },
+  l_weekend: { text: "Weekend style", low: "Low-key", high: "Social" },
+  r_serious: { text: "Looking for", low: "Casual", high: "Serious" },
+  r_pda: { text: "PDA comfort", low: "Not comfortable", high: "Very comfortable" }
+};
+
+function computeSharedTraits(a, b) {
+  const aAns = a.questionnaire?.answers;
+  const bAns = b.questionnaire?.answers;
+  if (!aAns || !bAns) return [];
+  const traits = [];
+  for (const [key, meta] of Object.entries(QUESTION_META)) {
+    if (key === "gender") continue;
+    const av = aAns[key];
+    const bv = bAns[key];
+    if (av == null || bv == null) continue;
+    const diff = Math.abs(av - bv);
+    if (diff > 1) continue;
+    const avg = (av + bv) / 2;
+    let desc;
+    if (avg <= 2) desc = meta.low;
+    else if (avg >= 4) desc = meta.high;
+    else desc = "Similar";
+    traits.push({ label: meta.text, value: desc, closeness: diff === 0 ? "exact" : "close" });
+  }
+  traits.sort((x, y) => (x.closeness === "exact" ? 0 : 1) - (y.closeness === "exact" ? 0 : 1));
+  return traits;
+}
+
 function computeCompatibility(a, b) {
   const aAns = a.questionnaire?.answers;
   const bAns = b.questionnaire?.answers;
@@ -805,6 +841,7 @@ const server = http.createServer(async (req, res) => {
         const otherUserId = matchRecord.a_user_id === me.id ? matchRecord.b_user_id : matchRecord.a_user_id;
         const otherRow = await db.getUserById(otherUserId);
         const other = dbUserToApi(otherRow);
+        const sharedTraits = computeSharedTraits(me, other);
         return jsonRes(res, 200, {
           ok: true,
           status: "ready",
@@ -814,7 +851,7 @@ const server = http.createServer(async (req, res) => {
             user: safeUser(other),
             phone: other?.contact?.phone || null,
             score: matchRecord.score,
-            sharedTraits: []
+            sharedTraits
           }
         });
       }
