@@ -554,7 +554,6 @@ async function initReveal() {
                     </div>
                     <div style="text-align:center;">
                       <div class="muted" style="font-weight:900;">+</div>
-                      <div class="muted small">${m.score}</div>
                     </div>
                     <div style="flex:1; text-align:center;">
                       ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
