@@ -339,7 +339,7 @@ const server = http.createServer(async (req, res) => {
     let dest = "/login.html";
     if (me) {
       if (me.school && me.questionnaire?.completedAt) {
-        dest = "/match.html";
+        dest = "/school-matches.html";
       } else if (me.school) {
         dest = "/questionnaire.html";
       } else {

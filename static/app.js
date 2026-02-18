@@ -283,7 +283,7 @@ async function initLogin() {
     if (meData?.user) {
       const u = meData.user;
       if (u.school && u.questionnaire?.completedAt) {
-        location.href = "/match.html";
+        location.href = "/school-matches.html";
       } else if (u.school) {
         location.href = "/questionnaire.html";
       } else {
@@ -317,7 +317,7 @@ async function initLogin() {
       });
       const u = loginRes.user;
       if (u?.school && u?.questionnaire?.completedAt) {
-        location.href = "/match.html";
+        location.href = "/school-matches.html";
       } else if (u?.school) {
         location.href = "/questionnaire.html";
       } else {
@@ -406,7 +406,7 @@ async function initSchool() {
     try {
       await api("/api/school", { method: "POST", body: JSON.stringify({ school: $("#schoolSel").value }) });
       if (meData.user?.questionnaire?.completedAt) {
-        location.href = "/match.html";
+        location.href = "/school-matches.html";
       } else {
         location.href = "/questionnaire.html";
       }
@@ -720,7 +720,7 @@ async function initMessages() {
   const params = new URLSearchParams(location.search);
   const withUserId = params.get("withUserId");
   if (!withUserId) {
-    $("#thread").innerHTML = `<div class="card"><h2>Pick a thread</h2><div class="muted">Go to your match page and click Message.</div><a class="btn" href="/match.html" style="margin-top:10px;">Go to my match</a></div>`;
+    $("#thread").innerHTML = `<div class="card"><h2>Pick a thread</h2><div class="muted">Go to your drops page and click Message.</div><a class="btn" href="/school-matches.html" style="margin-top:10px;">Go to drops</a></div>`;
     return;
   }
 
@@ -1252,52 +1252,116 @@ async function initAdmin() {
   refreshExcluded();
 }
 
-async function initSchoolMatches() {
+async function initDrops() {
   const meData = await requireAuth();
   if (!meData) return;
   setTopbar(meData);
   if (!routeGuardHasSchool(meData)) return;
 
-  const area = $("#allMatchesArea");
-  const dropDate = $("#dropDate");
+  const countdownEl = $("#countdown");
+  const countdownDate = $("#countdownDate");
+  const status = $("#status");
+  const matchArea = $("#matchArea");
+  const schoolMatchesArea = $("#schoolMatchesArea");
+  let countdownInterval = null;
+
+  function startCountdown(targetIso) {
+    if (countdownInterval) clearInterval(countdownInterval);
+    if (countdownDate) countdownDate.textContent = fmtDateTime(targetIso) + " (Central)";
+    const tick = () => {
+      const left = timeLeftMs(targetIso);
+      if (countdownEl) countdownEl.textContent = left > 0 ? formatCountdown(left) : "00:00:00";
+      if (left <= 0) {
+        clearInterval(countdownInterval);
+        refresh();
+      }
+    };
+    tick();
+    countdownInterval = setInterval(tick, 1000);
+  }
 
   async function refresh() {
-    try {
-      const data = await api("/api/school-matches");
-      if (data.status === "locked") {
-        area.innerHTML = `<div class="card"><h2>Drops are still locked</h2><div class="muted">Waiting for the admin to send out this week's drop. Check back soon!</div></div>`;
-        return;
-      }
-      dropDate.textContent = `Drop Week: ${data.weekKey}`;
-      if (!data.matches?.length) {
-        area.innerHTML = `<div class="muted">No matches found for this week in ${meData.user.school}.</div>`;
-        return;
-      }
+    const m = await api("/api/match", { method: "GET" });
+    if (m.nextRevealAt) startCountdown(m.nextRevealAt);
+    status.textContent = m.status === "locked"
+      ? "Matches haven't dropped yet"
+      : "This week's drop is live!";
 
-      area.innerHTML = data.matches.map(m => `
+    if (m.status === "locked") {
+      matchArea.innerHTML = "";
+    } else if (m.status === "none") {
+      matchArea.innerHTML = `<div class="muted" style="padding:8px 0;">No match for you this week. That means to get more people to join. Also, new questions will be released on Wednesday to change the results.</div>`;
+    } else if (m.status === "ready") {
+      const u = m.match.user;
+      const phone = m.match.phone;
+      const traits = (m.match.sharedTraits || [])
+        .map((t) => `<div class="trait"><b>${escapeHtml(t.label)}</b><span class="muted small">${escapeHtml(t.value)}</span></div>`)
+        .join("");
+      const photo = u.profile?.photoDataUrl
+        ? `<img src="${escapeHtml(u.profile.photoDataUrl)}" alt="Match photo" style="width:78px;height:78px;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);" />`
+        : `<div style="width:78px;height:78px;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;" class="muted small">No photo</div>`;
+      const phoneHtml = phone ? `<div class="trait"><b>Phone (only you can see)</b><span class="muted small">${escapeHtml(phone)}</span></div>` : "";
+      matchArea.innerHTML = `
         <div class="matchCard">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-             <div class="score" style="margin:0; font-size:24px;">${m.score}</div>
-             <div class="muted small">Match</div>
+          <div class="muted small">Your match</div>
+          <div style="display:flex; gap:12px; align-items:center; margin-top:10px;">
+            ${photo}
+            <div style="flex:1;">
+              <h2 style="margin:0;">${u.profile?.displayName || u.username}</h2>
+              <div class="muted">${u.profile?.grade ? `Grade: ${escapeHtml(u.profile.grade)}` : ""}</div>
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:12px; margin-top:10px;">
-            <div style="flex:1; text-align:center;">
-              ${m.userA.photo ? `<img src="${escapeHtml(m.userA.photo)}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:50px;height:50px;border-radius:50%;background:#333;margin:auto;"></div>`}
-              <div class="muted small">${escapeHtml(m.userA.displayName)}</div>
-            </div>
-            <div class="muted" style="font-weight:900;">+</div>
-            <div style="flex:1; text-align:center;">
-              ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:50px;height:50px;border-radius:50%;background:#333;margin:auto;"></div>`}
-              <div class="muted small">${escapeHtml(m.userB.displayName)}</div>
-            </div>
+          <div class="muted">Shared traits</div>
+          ${traits || `<div class="muted small" style="margin-top:8px;">Not enough overlapping answers yet (you can update your questionnaire anytime).</div>`}
+          ${phoneHtml}
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+            <a class="btn" href="/messages.html?withUserId=${encodeURIComponent(u.id)}">Message</a>
+            <a class="btn secondary" href="/profile.html">Edit profile</a>
           </div>
         </div>
-      `).join("");
-    } catch (err) {
-      area.innerHTML = `<div class="error">${err.message}</div>`;
+      `;
+    }
+
+    if (schoolMatchesArea) {
+      try {
+        const sm = await api("/api/school-matches", { method: "GET" });
+        if (sm.status === "locked") {
+          schoolMatchesArea.innerHTML = "";
+        } else if (!sm.matches?.length) {
+          schoolMatchesArea.innerHTML = `<div class="card" style="margin-top:8px;"><div class="muted small">No matches were made in your school this week.</div></div>`;
+        } else {
+          schoolMatchesArea.innerHTML = `
+            <div class="card">
+              <h3 style="margin:0 0 10px;">All matches in ${escapeHtml(meData.user.school)}</h3>
+              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px;">
+              ${sm.matches.map(m => `
+                <div class="matchCard" style="padding:12px;">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="flex:1; text-align:center;">
+                      ${m.userA.photo ? `<img src="${escapeHtml(m.userA.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
+                      <div class="muted small">${escapeHtml(m.userA.displayName)}</div>
+                    </div>
+                    <div style="text-align:center;">
+                      <div class="muted" style="font-weight:900;">+</div>
+                    </div>
+                    <div style="flex:1; text-align:center;">
+                      ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
+                      <div class="muted small">${escapeHtml(m.userB.displayName)}</div>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+              </div>
+            </div>
+          `;
+        }
+      } catch {
+        // ignore
+      }
     }
   }
-  refresh();
+
+  await refresh();
 }
 
 // Page bootstrap
@@ -1305,8 +1369,9 @@ const page = document.body?.dataset?.page;
 if (page === "login") initLogin();
 if (page === "school") initSchool();
 if (page === "questionnaire") initQuestionnaire();
-if (page === "reveal") location.href = "/match.html";
-if (page === "match") initMatch();
+if (page === "reveal") location.href = "/school-matches.html";
+if (page === "match") location.href = "/school-matches.html";
+if (page === "drops") initDrops();
 if (page === "ships") initShips();
 if (page === "profile") initProfile();
 if (page === "messages") initMessages();
