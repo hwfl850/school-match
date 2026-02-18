@@ -898,7 +898,9 @@ const server = http.createServer(async (req, res) => {
           fromUserId: me.id,
           toUserId,
           text,
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          fromUsername: me.username,
+          toUsername: other.username
         });
         return jsonRes(res, 200, { ok: true });
       }

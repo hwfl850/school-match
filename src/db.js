@@ -192,9 +192,9 @@ export async function getSchoolUserList(school) {
 
 export async function createMessage(msg) {
   await query(
-    `INSERT INTO messages (id, from_user_id, to_user_id, text, created_at)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [msg.id, msg.fromUserId, msg.toUserId, msg.text, msg.createdAt || new Date().toISOString()]
+    `INSERT INTO messages (id, from_user_id, to_user_id, text, created_at, from_username, to_username)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [msg.id, msg.fromUserId, msg.toUserId, msg.text, msg.createdAt || new Date().toISOString(), msg.fromUsername || null, msg.toUsername || null]
   );
 }
 
