@@ -471,7 +471,6 @@ async function initReveal() {
               <div class="muted">${u.profile?.grade ? `Grade: ${escapeHtml(u.profile.grade)}` : ""}</div>
             </div>
           </div>
-          <div class="score">${m.match.score}<span class="muted" style="font-size:14px;"> / 100</span></div>
           <div class="muted">Shared traits</div>
           ${traits || `<div class="muted small" style="margin-top:8px;">Not enough overlapping answers yet (you can update your questionnaire anytime).</div>`}
           ${phoneHtml}
