@@ -91,7 +91,7 @@ const QUESTIONNAIRE = [
   { key: "r_pda", section: "Preferences", text: "I’m comfortable with public displays of affection (PDA).", left: "Not comfortable", right: "Very comfortable" }
 ];
 
-function renderQuestionnaire(container, answers = {}, gender = "") {
+function renderQuestionnaire(container, answers = {}, gender = "", inRelationship = false) {
   container.innerHTML = "";
 
   const genderWrap = document.createElement("div");
@@ -130,6 +130,43 @@ function renderQuestionnaire(container, answers = {}, gender = "") {
     genderRow.appendChild(label);
   }
   genderWrap.appendChild(genderRow);
+
+  const relP = document.createElement("div");
+  relP.textContent = "Are you currently in a relationship?";
+  relP.style.fontWeight = "700";
+  relP.style.marginTop = "14px";
+  genderWrap.appendChild(relP);
+  const relNote = document.createElement("div");
+  relNote.className = "muted small";
+  relNote.textContent = "If yes, you'll be excluded from matching.";
+  relNote.style.marginTop = "4px";
+  genderWrap.appendChild(relNote);
+  const relRow = document.createElement("div");
+  relRow.style.display = "flex";
+  relRow.style.gap = "16px";
+  relRow.style.marginTop = "10px";
+  for (const opt of [{label: "Yes", val: "yes"}, {label: "No", val: "no"}]) {
+    const label = document.createElement("label");
+    label.style.display = "inline-flex";
+    label.style.alignItems = "center";
+    label.style.gap = "6px";
+    label.style.color = "var(--text)";
+    label.style.cursor = "pointer";
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "in_relationship";
+    input.value = opt.val;
+    input.style.width = "auto";
+    input.style.margin = "0";
+    if (inRelationship && opt.val === "yes") input.checked = true;
+    if (!inRelationship && opt.val === "no") input.checked = true;
+    const span = document.createElement("span");
+    span.textContent = opt.label;
+    label.appendChild(input);
+    label.appendChild(span);
+    relRow.appendChild(label);
+  }
+  genderWrap.appendChild(relRow);
   container.appendChild(genderWrap);
 
   let lastSection = null;
@@ -388,7 +425,8 @@ async function initQuestionnaire() {
   const q = await api("/api/questionnaire", { method: "GET" });
   const answers = q.questionnaire?.answers || {};
   const savedGender = q.questionnaire?.gender || "";
-  renderQuestionnaire($("#qContainer"), answers, savedGender);
+  const savedInRelationship = q.questionnaire?.inRelationship || false;
+  renderQuestionnaire($("#qContainer"), answers, savedGender, savedInRelationship);
 
   $("#qForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -399,8 +437,11 @@ async function initQuestionnaire() {
       const genderEl = $("#qForm").querySelector('input[name="gender"]:checked');
       if (!genderEl) throw new Error("Please select your gender (Male or Female).");
       const gender = genderEl.value;
+      const relEl = $("#qForm").querySelector('input[name="in_relationship"]:checked');
+      if (!relEl) throw new Error("Please answer whether you are currently in a relationship.");
+      const inRelationship = relEl.value === "yes";
       if (Object.keys(ans).length < 8) throw new Error("Please answer all (or almost all) questions.");
-      await api("/api/questionnaire", { method: "POST", body: JSON.stringify({ answers: ans, gender }) });
+      await api("/api/questionnaire", { method: "POST", body: JSON.stringify({ answers: ans, gender, inRelationship }) });
       $("#qOk").textContent = "Saved! Check back for your match when the admin sends out the drop.";
       setTimeout(() => (location.href = "/reveal.html"), 650);
     } catch (err) {

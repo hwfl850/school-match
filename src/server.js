@@ -510,14 +510,15 @@ const server = http.createServer(async (req, res) => {
         const answers = body.answers || {};
         const gender = String(body.gender || "").toLowerCase();
         if (gender !== "male" && gender !== "female") return badRequest(res, "Please select your gender (male or female)");
+        const inRelationship = body.inRelationship === true;
         const cleaned = {};
         for (const [k, v] of Object.entries(answers)) {
           const n = Number(v);
           if (!Number.isFinite(n)) continue;
           cleaned[k] = Math.max(1, Math.min(5, Math.round(n)));
         }
-        const questionnaire = { answers: cleaned, gender, completedAt: new Date().toISOString() };
-        await db.updateUser(me.id, { questionnaire });
+        const questionnaire = { answers: cleaned, gender, inRelationship, completedAt: new Date().toISOString() };
+        await db.updateUser(me.id, { questionnaire, excluded_from_matching: inRelationship });
         return jsonRes(res, 200, { ok: true, questionnaire });
       }
 
