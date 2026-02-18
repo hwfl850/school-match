@@ -571,6 +571,28 @@ const server = http.createServer(async (req, res) => {
         return jsonRes(res, 200, { ok: true, users });
       }
 
+      if (req.method === "GET" && url.pathname.startsWith("/api/users/") && url.pathname !== "/api/users/search") {
+        const userId = decodeURIComponent(url.pathname.split("/api/users/")[1]);
+        if (!userId) return badRequest(res, "Missing user id");
+        const row = await db.getUserById(userId);
+        if (!row) return jsonRes(res, 404, { ok: false, error: "User not found" });
+        const u = dbUserToApi(row);
+        if (u.school !== me.school) return jsonRes(res, 403, { ok: false, error: "Different school" });
+        return jsonRes(res, 200, {
+          ok: true,
+          user: {
+            id: u.id,
+            username: u.username,
+            displayName: u.profile?.displayName || u.username,
+            bio: u.profile?.bio || "",
+            grade: u.profile?.grade || "",
+            interests: u.profile?.interests || "",
+            photo: u.profile?.photoDataUrl || null,
+            gender: u.questionnaire?.gender || ""
+          }
+        });
+      }
+
       if (req.method === "GET" && url.pathname === "/api/users") {
         if (!me.school) return badRequest(res, "Missing school");
         const rows = await db.getSchoolUserList(me.school);

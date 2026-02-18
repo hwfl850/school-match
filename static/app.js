@@ -762,13 +762,13 @@ async function initUsers() {
       .slice(0, 200)
       .map(
         (u) => `
-          <div class="trait" style="display:flex;align-items:center;gap:10px;">
+          <a href="/user.html?id=${encodeURIComponent(u.id)}" class="trait" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;cursor:pointer;">
             ${u.photo ? `<img src="${escapeHtml(u.photo)}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;" />` : `<div style="width:40px;height:40px;border-radius:50%;background:#333;flex-shrink:0;"></div>`}
             <div style="flex:1;">
               <b>${escapeHtml(u.username)}</b>
               <div class="muted small">${escapeHtml(u.displayName || "")}${u.grade ? ` · Grade ${escapeHtml(u.grade)}` : ""}</div>
             </div>
-          </div>
+          </a>
         `
       )
       .join("");
@@ -793,6 +793,48 @@ async function initUsers() {
       // ignore
     }
   });
+}
+
+async function initUserProfile() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const params = new URLSearchParams(window.location.search);
+  const userId = params.get("id");
+  const card = $("#profileCard");
+
+  if (!userId) {
+    card.innerHTML = `<div class="muted">No user specified. <a href="/users.html">Back to users</a></div>`;
+    return;
+  }
+
+  try {
+    const data = await api(`/api/users/${encodeURIComponent(userId)}`, { method: "GET" });
+    const u = data.user;
+    const photo = u.photo
+      ? `<img src="${escapeHtml(u.photo)}" alt="Photo" style="width:120px;height:120px;object-fit:cover;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);" />`
+      : `<div style="width:120px;height:120px;border-radius:18px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;" class="muted small">No photo</div>`;
+
+    card.innerHTML = `
+      <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;">
+        ${photo}
+        <div style="flex:1;min-width:200px;">
+          <h2 style="margin:0 0 4px;">${escapeHtml(u.displayName || u.username)}</h2>
+          <div class="muted small">@${escapeHtml(u.username)}${u.gender ? ` · ${escapeHtml(u.gender)}` : ""}</div>
+          ${u.grade ? `<div class="trait" style="margin-top:12px;"><b>Grade</b><span class="muted small">${escapeHtml(u.grade)}</span></div>` : ""}
+          ${u.interests ? `<div class="trait" style="margin-top:8px;"><b>Interests</b><span class="muted small">${escapeHtml(u.interests)}</span></div>` : ""}
+          ${u.bio ? `<div style="margin-top:12px;"><div style="font-weight:700;margin-bottom:4px;">Bio</div><div class="muted">${escapeHtml(u.bio)}</div></div>` : ""}
+        </div>
+      </div>
+      <div style="margin-top:16px;">
+        <a class="btn secondary" href="/users.html">Back to users</a>
+      </div>
+    `;
+  } catch (err) {
+    card.innerHTML = `<div class="muted">Could not load this user's profile. <a href="/users.html">Back to users</a></div>`;
+  }
 }
 
 function escapeHtml(s) {
@@ -1256,5 +1298,6 @@ if (page === "reveal") initReveal();
 if (page === "profile") initProfile();
 if (page === "messages") initMessages();
 if (page === "users") initUsers();
+if (page === "user-profile") initUserProfile();
 if (page === "admin") initAdmin();
 if (page === "school-matches") initSchoolMatches();
