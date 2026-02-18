@@ -283,7 +283,7 @@ async function initLogin() {
     if (meData?.user) {
       const u = meData.user;
       if (u.school && u.questionnaire?.completedAt) {
-        location.href = "/reveal.html";
+        location.href = "/match.html";
       } else if (u.school) {
         location.href = "/questionnaire.html";
       } else {
@@ -317,7 +317,7 @@ async function initLogin() {
       });
       const u = loginRes.user;
       if (u?.school && u?.questionnaire?.completedAt) {
-        location.href = "/reveal.html";
+        location.href = "/match.html";
       } else if (u?.school) {
         location.href = "/questionnaire.html";
       } else {
@@ -406,7 +406,7 @@ async function initSchool() {
     try {
       await api("/api/school", { method: "POST", body: JSON.stringify({ school: $("#schoolSel").value }) });
       if (meData.user?.questionnaire?.completedAt) {
-        location.href = "/reveal.html";
+        location.href = "/match.html";
       } else {
         location.href = "/questionnaire.html";
       }
@@ -450,7 +450,7 @@ async function initQuestionnaire() {
   });
 }
 
-async function initReveal() {
+async function initMatch() {
   const meData = await requireAuth();
   if (!meData) return;
   setTopbar(meData);
@@ -461,9 +461,6 @@ async function initReveal() {
   const status = $("#status");
   const matchArea = $("#matchArea");
   const schoolMatchesArea = $("#schoolMatchesArea");
-  const shipForm = $("#shipForm");
-  const shipSuggestA = $("#shipSuggestA");
-  const shipSuggestB = $("#shipSuggestB");
   let countdownInterval = null;
 
   function startCountdown(targetIso) {
@@ -523,7 +520,57 @@ async function initReveal() {
       `;
     }
 
-    // Public shipping board (same-school, current week)
+    if (schoolMatchesArea) {
+      try {
+        const sm = await api("/api/school-matches", { method: "GET" });
+        if (sm.status === "locked") {
+          schoolMatchesArea.innerHTML = "";
+        } else if (!sm.matches?.length) {
+          schoolMatchesArea.innerHTML = `<div style="margin-top:8px;"><div class="muted small">No matches were made in your school this week.</div></div>`;
+        } else {
+          schoolMatchesArea.innerHTML = `
+            <div style="margin-top:8px;">
+              <h3 style="margin:0 0 10px;">All matches in ${escapeHtml(meData.user.school)}</h3>
+              ${sm.matches.map(m => `
+                <div class="matchCard" style="margin-bottom:10px; padding:12px;">
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="flex:1; text-align:center;">
+                      ${m.userA.photo ? `<img src="${escapeHtml(m.userA.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
+                      <div class="muted small">${escapeHtml(m.userA.displayName)}</div>
+                    </div>
+                    <div style="text-align:center;">
+                      <div class="muted" style="font-weight:900;">+</div>
+                    </div>
+                    <div style="flex:1; text-align:center;">
+                      ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
+                      <div class="muted small">${escapeHtml(m.userB.displayName)}</div>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  await refresh();
+}
+
+async function initShips() {
+  const meData = await requireAuth();
+  if (!meData) return;
+  setTopbar(meData);
+  if (!routeGuardHasSchool(meData)) return;
+
+  const shipForm = $("#shipForm");
+  const shipSuggestA = $("#shipSuggestA");
+  const shipSuggestB = $("#shipSuggestB");
+
+  async function loadTopShips() {
     try {
       const b = await api("/api/ships/public", { method: "GET" });
       const topShipsEl = $("#topShips");
@@ -573,43 +620,6 @@ async function initReveal() {
     } catch {
       // ignore
     }
-
-    // School-wide matches for this week
-    if (schoolMatchesArea) {
-      try {
-        const sm = await api("/api/school-matches", { method: "GET" });
-        if (sm.status === "locked") {
-          schoolMatchesArea.innerHTML = "";
-        } else if (!sm.matches?.length) {
-          schoolMatchesArea.innerHTML = `<div style="margin-top:8px;"><div class="muted small">No matches were made in your school this week.</div></div>`;
-        } else {
-          schoolMatchesArea.innerHTML = `
-            <div style="margin-top:8px;">
-              <h3 style="margin:0 0 10px;">All matches in ${escapeHtml(meData.user.school)}</h3>
-              ${sm.matches.map(m => `
-                <div class="matchCard" style="margin-bottom:10px; padding:12px;">
-                  <div style="display:flex; align-items:center; gap:12px;">
-                    <div style="flex:1; text-align:center;">
-                      ${m.userA.photo ? `<img src="${escapeHtml(m.userA.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
-                      <div class="muted small">${escapeHtml(m.userA.displayName)}</div>
-                    </div>
-                    <div style="text-align:center;">
-                      <div class="muted" style="font-weight:900;">+</div>
-                    </div>
-                    <div style="flex:1; text-align:center;">
-                      ${m.userB.photo ? `<img src="${escapeHtml(m.userB.photo)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;"/>` : `<div style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.08);margin:auto;"></div>`}
-                      <div class="muted small">${escapeHtml(m.userB.displayName)}</div>
-                    </div>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          `;
-        }
-      } catch {
-        // ignore
-      }
-    }
   }
 
   shipForm.addEventListener("submit", async (e) => {
@@ -622,6 +632,7 @@ async function initReveal() {
         body: JSON.stringify({ aUsername: $("#shipA").value, bUsername: $("#shipB").value })
       });
       $("#shipOk").textContent = "Shipped. This boosts the odds in this week's drop.";
+      await loadTopShips();
     } catch (err) {
       $("#shipErr").textContent = String(err.message || err);
     }
@@ -659,7 +670,7 @@ async function initReveal() {
   };
   wireSuggest($("#shipA"), shipSuggestA);
   wireSuggest($("#shipB"), shipSuggestB);
-  await refresh();
+  await loadTopShips();
 }
 
 async function initProfile() {
@@ -709,7 +720,7 @@ async function initMessages() {
   const params = new URLSearchParams(location.search);
   const withUserId = params.get("withUserId");
   if (!withUserId) {
-    $("#thread").innerHTML = `<div class="card"><h2>Pick a thread</h2><div class="muted">Go to your weekly reveal and click Message.</div><a class="btn" href="/reveal.html" style="margin-top:10px;">Go to reveal</a></div>`;
+    $("#thread").innerHTML = `<div class="card"><h2>Pick a thread</h2><div class="muted">Go to your match page and click Message.</div><a class="btn" href="/match.html" style="margin-top:10px;">Go to my match</a></div>`;
     return;
   }
 
@@ -1294,7 +1305,9 @@ const page = document.body?.dataset?.page;
 if (page === "login") initLogin();
 if (page === "school") initSchool();
 if (page === "questionnaire") initQuestionnaire();
-if (page === "reveal") initReveal();
+if (page === "reveal") location.href = "/match.html";
+if (page === "match") initMatch();
+if (page === "ships") initShips();
 if (page === "profile") initProfile();
 if (page === "messages") initMessages();
 if (page === "users") initUsers();

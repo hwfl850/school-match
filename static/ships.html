@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · Ships</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="ships">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/match.html">My Match</a>
+          <a class="pill" href="/school-matches.html">School Drops</a>
+          <a class="pill" href="/questionnaire.html">Questionnaire</a>
+          <a class="pill" href="/profile.html">Profile</a>
+          <a class="pill" href="/users.html">Users</a>
+          <a class="pill" href="/messages.html">Messages</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Ship (boost match odds)</h2>
+        <div class="muted">
+          You can "ship" two people (friend suggestion) or ship yourself with someone. Ships are visible in your school and add a bonus to that pair's compatibility score for this week.
+        </div>
+
+        <form id="shipForm" style="margin-top: 12px;">
+          <label>Username A</label>
+          <input id="shipA" list="shipSuggestA" placeholder="e.g. sam_lee" />
+          <datalist id="shipSuggestA"></datalist>
+          <label>Username B</label>
+          <input id="shipB" list="shipSuggestB" placeholder="e.g. taylor.k" />
+          <datalist id="shipSuggestB"></datalist>
+
+          <div style="margin-top: 12px;">
+            <button class="btn" type="submit">Ship</button>
+          </div>
+          <div id="shipErr" class="error"></div>
+          <div id="shipOk" class="ok"></div>
+        </form>
+
+        <div style="margin-top: 20px;">
+          <h3 style="margin:0 0 4px;">Top 5 Ships</h3>
+          <div class="muted small">Most shipped opposite-gender pairs this week</div>
+          <div id="topShips" style="margin-top: 10px;"></div>
+        </div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

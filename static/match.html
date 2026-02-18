@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Match · My Match</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body data-page="match">
+    <div class="wrap">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1>School Match</h1>
+            <div id="who" class="muted small"></div>
+          </div>
+        </div>
+        <div class="nav">
+          <a class="pill" href="/ships.html">Ships</a>
+          <a class="pill" href="/school-matches.html">School Drops</a>
+          <a class="pill" href="/questionnaire.html">Questionnaire</a>
+          <a class="pill" href="/profile.html">Profile</a>
+          <a class="pill" href="/users.html">Users</a>
+          <a class="pill" href="/messages.html">Messages</a>
+          <button class="pill" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Weekly match drop</h2>
+        <div id="status" class="muted"></div>
+        <div id="countdownBox" style="margin-top: 12px;">
+          <div class="muted small">Next drop in</div>
+          <div id="countdown" style="font-size:48px; font-weight:900; letter-spacing:-1px; margin-top:4px;">--:--:--</div>
+          <div id="countdownDate" class="muted small"></div>
+          <div class="muted small" style="margin-top:4px;">Every Tuesday at 9 PM Central</div>
+        </div>
+        <div id="matchArea" style="margin-top: 12px;"></div>
+        <div id="schoolMatchesArea" style="margin-top: 20px;"></div>
+      </div>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>
