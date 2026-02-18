@@ -450,7 +450,7 @@ async function initReveal() {
     if (m.status === "locked") {
       matchArea.innerHTML = "";
     } else if (m.status === "none") {
-      matchArea.innerHTML = `<div class="muted" style="padding:8px 0;">No match for you this week. This can happen if there aren't enough completed questionnaires in your school pool yet.</div>`;
+      matchArea.innerHTML = `<div class="muted" style="padding:8px 0;">No match for you this week. That means to get more people to join. Also, new questions will be released on Wednesday to change the results.</div>`;
     } else if (m.status === "ready") {
       const u = m.match.user;
       const phone = m.match.phone;
