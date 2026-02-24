@@ -13,6 +13,8 @@ const ROOT_DIR = path.join(__dirname, "..");
 const PUBLIC_DIR = path.join(ROOT_DIR, "static");
 
 const ADMIN_USERNAMES = ["admin", "hwhite"];
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const adminTokens = new Set();
 
 const SCHOOLS = [
   "Catholic High School",
@@ -283,11 +285,41 @@ async function generateMatchesForWeek(weekKey) {
   return true;
 }
 
+function adminLoginPage(error) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Login · School Match</title><link rel="stylesheet" href="/app.css">
+</head><body>
+<div class="wrap">
+  <div class="topbar"><div class="brand"><div class="logo"></div><div><h1>Admin Dashboard</h1><div class="muted small">Enter the admin password to continue</div></div></div></div>
+  <div class="grid"><div class="card" style="max-width:400px;margin:40px auto;">
+    <h2>Admin Password</h2>
+    ${error ? `<div class="error" style="margin-bottom:12px;">${error}</div>` : ""}
+    <form method="POST" action="/api/admin/login">
+      <label class="muted small">Password</label>
+      <input type="password" name="password" required autofocus style="width:100%;margin-bottom:12px;" />
+      <button class="btn" type="submit">Enter</button>
+    </form>
+  </div></div>
+</div></body></html>`;
+}
+
 function serveStatic(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   let pathname = url.pathname;
   if (pathname === "/") return false;
   if (pathname.includes("..")) return false;
+
+  if (pathname === "/admin.html") {
+    const cookies = parseCookies(req);
+    const token = cookies.sm_admin;
+    if (!token || !adminTokens.has(token)) {
+      const body = adminLoginPage();
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(body), "cache-control": "no-cache" });
+      res.end(body);
+      return true;
+    }
+  }
 
   const filePath = path.join(PUBLIC_DIR, pathname);
   if (!existsSync(filePath)) return false;
@@ -331,6 +363,28 @@ const server = http.createServer(async (req, res) => {
   if (rawUrl === "/healthz" || rawUrl === "/healthz/") {
     res.writeHead(200, { "content-type": "text/plain" });
     res.end("ok");
+    return;
+  }
+
+  if (req.method === "POST" && rawUrl === "/api/admin/login") {
+    const body = await new Promise((resolve) => {
+      let d = ""; req.on("data", c => d += c); req.on("end", () => resolve(d));
+    });
+    const params = new URLSearchParams(body);
+    const password = params.get("password") || "";
+    if (!ADMIN_PASSWORD || password !== ADMIN_PASSWORD) {
+      const page = adminLoginPage("Incorrect password.");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(page), "cache-control": "no-cache" });
+      res.end(page);
+      return;
+    }
+    const token = randomBytes(32).toString("hex");
+    adminTokens.add(token);
+    res.writeHead(302, {
+      "set-cookie": `sm_admin=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+      "location": "/admin.html"
+    });
+    res.end();
     return;
   }
 
