@@ -1,0 +1,4 @@
+# Local data. Never commit real accounts.
+storage/
+.env
+node_modules/
